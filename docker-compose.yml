@@ -10,8 +10,10 @@ services:
     #     API_TARGET=coach docker compose up --build api
     # `--build` matters: with an `image:` also set, compose would otherwise pull the prebuilt
     # default rather than build the coach one.
+    # Built from the repository root: the image carries frontend/src for Setline's planner.
     build:
-      context: ./api
+      context: .
+      dockerfile: api/Dockerfile
       target: ${API_TARGET:-default}
     restart: unless-stopped
     env_file: .env

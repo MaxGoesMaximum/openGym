@@ -2,6 +2,7 @@
 // exercise the exact shape the UI writes without mounting React or mutating store state.
 import { stopAt, pauseSpans, pausedBetween } from './workout-pause.js'
 import { bestWeightForEntry, bestWeightFor, cleanupSg } from './history.js'
+import { fitRecord } from './setline-mode.js'
 import { hasCompletedWork, isSideSet, isWarmupRow } from './workout-model.js'
 import { beatsWeight, betterWeight } from './exercises.js'
 import { is1RMRecord } from './onerm.js'
@@ -189,5 +190,9 @@ export function buildCompletedWorkout(active, { end = Date.now(), prs = [], snap
     // The gym it was done at (#808, lib/gym-inventory.js): { id, name }, so editing it later loads
     // that gym's plates and the history can say where. Only when there are gyms.
     ...(active.gym && typeof active.gym === 'object' && active.gym.id != null ? { gym: { id: active.gym.id, name: String(active.gym.name || '') } } : {}),
+    // Setline: a session shortened for time (lib/session-fit.js) records what it left out, so a
+    // set skipped for time is never read as a set that was planned and missed (lib/setline-mode.js
+    // fitRecord). Only when it was shortened.
+    ...(fitRecord(active) ? { fit: fitRecord(active) } : {}),
   }
 }

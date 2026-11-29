@@ -136,3 +136,56 @@ describe('equipment busy: later', () => {
     expect(moveUnitToEnd(active, 4)).toBeNull()
   })
 })
+
+import { ensureOccurrenceIds, curAfterFit } from './session-fit.js'
+
+describe('changing the time keeps the exercise you are on (occurrence ids)', () => {
+  const fullSession = () => ({ entries: push(), cur: 2 })
+  it('first change in an originally full workout keeps exercise three', () => {
+    const active = fullSession()
+    active.entries[2].sets[0].done = true
+    ensureOccurrenceIds(active.entries)
+    const before = active.entries.map(e => e.fk)
+    const key = active.entries[2].fk
+    applyFit(active, 40)
+    active.cur = curAfterFit(active.entries, before, key)
+    expect(active.entries[active.cur].id).toBe('incline_db')
+    expect(active.entries[active.cur].sets[0].done).toBe(true)
+  })
+  it('repeated changes keep it too, and survive a JSON round trip (reload)', () => {
+    let active = fullSession()
+    active.entries[2].sets[0].done = true
+    ensureOccurrenceIds(active.entries)
+    for (const budget of [40, 25, null, 25]) {
+      const before = active.entries.map(e => e.fk)
+      const key = active.entries[active.cur].fk
+      applyFit(active, budget)
+      active.cur = curAfterFit(active.entries, before, key)
+      active = JSON.parse(JSON.stringify(active))
+      expect(active.entries[active.cur].id).toBe('incline_db')
+    }
+  })
+  it('two occurrences of one exercise are told apart', () => {
+    const list = [ex('a', 3), ex('b', 3), ex('a', 3)]
+    ensureOccurrenceIds(list)
+    expect(list[0].fk).not.toBe(list[2].fk)
+    expect(curAfterFit(list, list.map(e => e.fk), list[2].fk)).toBe(2)
+  })
+  it('a removed exercise moves on to the next one still there, not back to the first', () => {
+    const list = [{ ...ex('a', 3), fk: 'A' }, { ...ex('b', 3), fk: 'B' }, { ...ex('c', 3), fk: 'C' }, { ...ex('d', 3), fk: 'D' }]
+    list[0].sets.forEach(s => { s.done = true })
+    const after = [list[0], list[1], list[3]]
+    expect(curAfterFit(after, ['A', 'B', 'C', 'D'], 'C')).toBe(2)
+  })
+  it('a superset member keeps its place and its partner', () => {
+    const active = { entries: push(), cur: 3 }
+    ensureOccurrenceIds(active.entries)
+    active.entries[3].sets[0].done = true
+    const before = active.entries.map(e => e.fk)
+    const key = active.entries[3].fk
+    applyFit(active, 40)
+    active.cur = curAfterFit(active.entries, before, key)
+    expect(active.entries[active.cur].id).toBe('lateral_raise')
+    expect(active.entries[active.cur + 1]?.sg).toBe('a')
+  })
+})

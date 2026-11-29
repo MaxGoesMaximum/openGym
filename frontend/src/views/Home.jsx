@@ -40,6 +40,8 @@ import { isOn } from '../lib/modules.js'
 import { sessionFitSheet, readPendingFit, writePendingFit, minutesLeft, fitOpts } from '../components/SessionFit.jsx'
 import { buildCombinedEntries } from '../lib/session-merge.js'
 import { estimateMin, BUDGETS } from '../lib/session-fit.js'
+import { setlineOf, isUpper, priorityWeek, PRIORITY_GROUPS } from '../lib/setline-mode.js'
+import { setlineSetupSheet } from '../components/SetlineSetup.jsx'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
 export default function Home() {
@@ -345,6 +347,8 @@ function SetlineToday({ S, todayRoutines, todayName, doneToday, editingSaved, on
   const eyebrow = active ? t('In progress') : doneToday ? t('Done today') : rotating && ids.length ? t('Next in your rotation') : ids.length ? t('Today') : t('Rest day')
   const title = active ? active.name : doneToday ? (doneToday.name || t('Workout done')) : ids.length ? todayName : (next ? next.routine.name : t('Nothing planned'))
   const minsLeft = active ? minutesLeft(S) : null
+  const upper = isUpper(S)
+  const prio = upper ? priorityWeek(S) : []
   const meta = active
     ? (minsLeft ? t('~{0} min left', minsLeft) : t('All sets logged'))
     : built ? `${tn('{0} exercise', '{0} exercises', built.entries.length)} · ~${estimateMin(built.entries, fitOpts(S))} min`
@@ -375,12 +379,24 @@ function SetlineToday({ S, todayRoutines, todayName, doneToday, editingSaved, on
     {(active || ids.length > 0) && !doneToday && !editingSaved && <>
       <div className="sl-fit" role="group" aria-label={active ? t('Time left') : t('Session length')}>
         {BUDGETS.map(b => <button key={b} type="button" aria-pressed={chosen === b} onClick={() => pick(b)}>{t('{0} min', b)}</button>)}
+        <button type="button" aria-pressed={chosen > 0 && !BUDGETS.includes(chosen)} onClick={() => active ? sessionFitSheet({ during: true, budget: setlineOf(S).customMin || 30 }) : sessionFitSheet({ ids, budget: setlineOf(S).customMin || 30 })}>{chosen > 0 && !BUDGETS.includes(chosen) ? t('{0} min', chosen) : t('Custom')}</button>
         <button type="button" aria-pressed={!(chosen > 0)} onClick={() => pick(null)}>{t('Full')}</button>
       </div>
       {!active && chosen > 0 && <div className="sl-fit-line">{t('Shortened to about {0} min. Start applies it.', chosen)}</div>}
     </>}
     <div className="sl-week" aria-label={t('This week')}>{days}</div>
     {left && <div className="sl-week-sum">{left.left > 0 ? tn('{0} of {1} left this week', '{0} of {1} left this week', left.left, left.of) : t('All done this week. Nice.')}</div>}
+    {/* Upper Body (lib/setline-mode.js): the two priority groups this week, compact; the trends
+        and the weekly review live under Progress. */}
+    {upper ? <>
+      <div className="sl-prio" aria-label={t('Priority muscles this week')}>
+        {prio.map(r => <div key={r.key} className="p">
+          <div>{t(PRIORITY_GROUPS[r.key].label)} <b>{fmtNum(r.sets)}</b> / {r.lo}–{r.hi}</div>
+          <div className="bar" aria-hidden="true"><span className={r.sets >= r.lo ? 'in' : ''} style={{ width: `${Math.min(100, (r.sets / Math.max(1, r.lo)) * 100)}%` }} /></div>
+        </div>)}
+      </div>
+      <button type="button" className="sl-today-link" onClick={() => nav('/stats?section=upper')}>{t('Plan and weekly review')} ›</button>
+    </> : <button type="button" className="sl-today-link" onClick={setlineSetupSheet}>{t('Set up Upper Body')} ›</button>}
     {!active && <div style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
       <Button size="sm" variant="ghost" className="dim" icon="swap" onClick={startPickerSheet}>{t('Choose a different workout')}</Button>
     </div>}

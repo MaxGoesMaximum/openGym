@@ -84,7 +84,7 @@
 .sl-today-title { font-size: var(--fs-title2); font-weight: 650; letter-spacing: -.02em; margin: 2px 0 2px; overflow-wrap: anywhere; }
 .sl-today-meta { font-size: var(--fs-subhead); color: var(--label-2); margin-bottom: 14px; font-variant-numeric: tabular-nums; }
 .sl-today .sl-start { min-height: 56px; font-size: var(--fs-body); font-weight: 650; border-radius: 14px; }
-.sl-fit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.sl-fit { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
 .sl-fit button {
   min-height: 40px; border-radius: 10px; background: var(--surface-2); color: var(--label-2);
   font-size: var(--fs-subhead); font-weight: 500; box-shadow: inset 0 0 0 1px var(--card-line);
@@ -295,3 +295,60 @@ body.sl-focus-rest .focus-view .focus-skip { visibility: hidden; }
 .sl-legacy.sl-rot { padding: 12px 14px; }
 /* The rotation's lit chip says "Up next" in words; the accent stays on Start. */
 :root:not([data-theme="light"]) .sl-legacy .chip.on { background: var(--surface-2); color: var(--label); box-shadow: inset 0 0 0 1px var(--label-3); }
+
+/* Upper Body setup and the custom length. */
+.sl-fit.sl-two { grid-template-columns: 1fr 1fr; }
+.sl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.sl-chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 12px; border-radius: 10px;
+  color: var(--label-2); box-shadow: inset 0 0 0 1px var(--sep); font-size: var(--fs-subhead); }
+.sl-chips button[aria-pressed="true"] { color: var(--label); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--label-3); }
+.sl-chips button .icn { font-size: var(--fs-footnote); }
+.sl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 14px; }
+.sl-pair label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-footnote); color: var(--label-2); }
+.sl-pair select { min-height: 42px; border-radius: 10px; background: var(--surface-2); color: var(--label); border: 0; padding: 0 10px; font-size: var(--fs-subhead); }
+.sl-custom { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 10px; font-variant-numeric: tabular-nums; font-size: var(--fs-title3); font-weight: 600; }
+.sl-custom button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); }
+
+/* ========================================================= Progress == */
+.sl-eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .6875rem; font-weight: 600; color: var(--label-2); }
+.sl-plan-title { font-size: var(--fs-title3); font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.sl-plan-title.small-t { font-size: var(--fs-body); line-height: 1.3; }
+.sl-plan-sub { font-size: var(--fs-footnote); color: var(--label-2); margin-bottom: 10px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.sl-link { color: var(--acc-ink); font-weight: 600; font-size: var(--fs-footnote); min-height: 32px; }
+.sl-diff { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+.sl-diff-row { padding: 10px 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--sep); }
+.sl-diff-row .n { font-weight: 600; font-size: var(--fs-subhead); text-transform: capitalize; }
+.sl-diff-row .v { font-size: var(--fs-subhead); font-variant-numeric: tabular-nums; margin: 2px 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.sl-diff-row .v s { color: var(--label-2); }
+.sl-diff-row .v .icn { font-size: var(--fs-footnote); color: var(--label-3); }
+.sl-diff-row .why, .sl-review-item .why { font-size: var(--fs-footnote); color: var(--label-2); line-height: 1.35; }
+.sl-cites { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-caption); color: var(--label-2); font-variant-numeric: tabular-nums; }
+.sl-cites li { display: flex; gap: 8px; }
+.sl-cites .d { color: var(--label); flex: none; min-width: 4.5em; }
+.sl-review-item { padding: 10px 0; border-top: 1px solid var(--sep); }
+.sl-review-item:first-of-type { border-top: 0; }
+.sl-review-item .row { margin-top: 8px; }
+.sl-spark { width: 100%; height: 44px; color: var(--acc-ink); margin-top: 4px; }
+.sl-vol { margin: 10px 0 4px; font-size: var(--fs-subhead); }
+.sl-vol .dim { font-variant-numeric: tabular-nums; }
+.sl-vol-bars { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: end; height: 46px; margin-top: 6px; }
+.sl-vol-bars span { display: block; border-radius: 4px 4px 2px 2px; background: var(--surface-3); }
+.sl-vol-bars span.in { background: var(--label-2); }
+.sl-vol-bars span:last-of-type { box-shadow: inset 0 0 0 1px var(--label-3); }
+.sl-vol-bars i { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--label-3); }
+
+/* Today: the two priority groups, compact. */
+.sl-prio { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.sl-prio .p { font-size: var(--fs-footnote); color: var(--label-2); }
+.sl-prio .p b { color: var(--label); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sl-prio .bar { height: 3px; border-radius: 2px; background: var(--surface-3); margin-top: 5px; overflow: hidden; }
+.sl-prio .bar span { display: block; height: 100%; background: var(--label-2); }
+.sl-prio .bar span.in { background: var(--acc); }
+.sl-today-link { display: block; margin-top: 10px; font-size: var(--fs-footnote); color: var(--acc-ink); font-weight: 600; min-height: 32px; text-align: start; }
+
+/* Rest: a suggestion for the next set, with Use or Keep. */
+.sl-suggest { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--sep); font-size: var(--fs-footnote); color: var(--label-2); }
+.sl-suggest .t { flex: 1; min-width: 0; }
+.sl-suggest .t b { color: var(--label); }
+.sl-suggest button { min-height: 36px; padding: 0 12px; border-radius: 9px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--sep); color: var(--label); }
+.sl-suggest button.use { background: var(--acc); color: var(--on-acc); box-shadow: none; }

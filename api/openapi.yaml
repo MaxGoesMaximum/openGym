@@ -180,6 +180,8 @@ tags:
       attached to a logged workout. Stored per profile (one quota for both) and named
       by the SHA-256 of its bytes; the state only carries a `MediaRef`. Every route here is a
       404 when the instance runs with `MEDIA_UPLOADS=0`.
+  - name: setline
+    description: Setline's deterministic planner (next session, weekly review, approvals)
   - name: coach
     description: >-
       AI Coach: plans, reviews and debriefs. Every route here answers 503 unless the
@@ -4027,6 +4029,66 @@ paths:
                 version: 1
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/setline/plan:
+    get:
+      tags: [setline]
+      operationId: getSetlinePlan
+      summary: The next session's recommendation and the weekly review (Setline)
+      description: |
+        Deterministic, no AI. Recalculated after a workout is saved, corrected or deleted,
+        and prepared weekly in the profile's timezone. Every proposal carries a
+        `fingerprint` of the data it was computed from; `decisions` lists what was decided.
+        `next` and `review` are `null` outside Upper Body mode.
+      responses:
+        '200':
+          description: This profile's proposals.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/setline/review:
+    post:
+      tags: [setline]
+      operationId: runSetlineReview
+      summary: Prepare this week's review now
+      responses:
+        '200':
+          description: The review, or `null` outside Upper Body mode.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/setline/decide:
+    post:
+      tags: [setline]
+      operationId: decideSetlineProposal
+      summary: Approve, keep or dismiss a proposal (idempotent)
+      description: |
+        Names the proposal by `kind` (`next` or `review`), its `fingerprint` and, for a review,
+        the `item` id. The same decision again answers `already: true`. A fingerprint that is
+        no longer current answers `409` with the current proposal, so an outdated proposal is
+        never approved. The app applies an approved change to the profile itself, through sync.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, fingerprint, decision]
+              properties:
+                kind: { type: string, enum: [next, review] }
+                fingerprint: { type: string }
+                item: { type: string }
+                decision: { type: string, enum: [approved, kept, dismissed] }
+      responses:
+        '200':
+          description: Recorded, or already recorded.
+          content:
+            application/json:
+              schema: { type: object }
+        '400': { description: Not a valid decision. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: The proposal is stale; `current` holds the fresh one. }
   /api/coach/status:
     get:
       tags: [coach]

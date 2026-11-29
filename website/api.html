@@ -249,6 +249,9 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <a class="side-link" href="#data"><b>Data</b></a>
   </div>
   <div class="side-group">
+    <a class="side-link" href="#setline"><b>Setline</b></a>
+  </div>
+  <div class="side-group">
     <a class="side-link" href="#push"><b>Push</b></a>
   </div>
   <div class="side-group">
@@ -301,6 +304,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="ref-toc-group"><a class="ref-toc-a" href="#password">Password</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#passkeys">Passkeys</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#data">Data</a></div>
+  <div class="ref-toc-group"><a class="ref-toc-a" href="#setline">Setline</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#push">Push</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#activity">Activity</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#media">Media</a></div>
@@ -328,7 +332,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.5</span>
-    <span>177 endpoints</span>
+    <span>180 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -2241,6 +2245,120 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">401</span>
     <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+  </div>
+</section>
+
+<section class="api-sec" id="setline">
+  <h2>Setline</h2>
+  <p class="sub">Setline's deterministic planner (next session, weekly review, approvals)</p>
+  <div class="eps">
+
+<details class="ep" id="op-getSetlinePlan">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/setline/plan</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The next session's recommendation and the weekly review (Setline)</span>
+  </summary>
+  <div class="ep-body">
+<p>Deterministic, no AI. Recalculated after a workout is saved, corrected or deleted, and prepared weekly in the profile's timezone. Every proposal carries a <code>fingerprint</code> of the data it was computed from; <code>decisions</code> lists what was decided. <code>next</code> and <code>review</code> are <code>null</code> outside Upper Body mode.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">This profile's proposals.<span class="r-sig">object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-runSetlineReview">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/setline/review</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Prepare this week's review now</span>
+  </summary>
+  <div class="ep-body">
+
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The review, or <code>null</code> outside Upper Body mode.<span class="r-sig">object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-decideSetlineProposal">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/setline/decide</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Approve, keep or dismiss a proposal (idempotent)</span>
+  </summary>
+  <div class="ep-body">
+<p>Names the proposal by <code>kind</code> (<code>next</code> or <code>review</code>), its <code>fingerprint</code> and, for a review, the <code>item</code> id. The same decision again answers <code>already: true</code>. A fingerprint that is no longer current answers <code>409</code> with the current proposal, so an outdated proposal is never approved. The app applies an approved change to the profile itself, through sync.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">kind<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;next&quot; | &quot;review&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">fingerprint<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">item</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">decision<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;approved&quot; | &quot;kept&quot; | &quot;dismissed&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Recorded, or already recorded.<span class="r-sig">object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">Not a valid decision.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The proposal is stale; <code>current</code> holds the fresh one.</span>
   </div>
     </div>
   </div>

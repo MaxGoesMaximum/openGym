@@ -140,6 +140,9 @@ export const DEF = {
   // 'cards' behaviour. beginWorkout copies the value onto s.active, so the header ⋮ menu can
   // override it for the running session without touching this saved default.
   workoutView: 'cards',
+  // Setline's Upper Body mode (lib/setline-mode.js): null on every profile until it is set up,
+  // so a profile saved before it reads exactly as it did.
+  setline: null,
   // List and Compact fold a finished exercise into one line (Settings → Workout; #241). The
   // workout's Layout menu can flip it for the running session (s.active.collapseCompleted).
   collapseCompleted: false,

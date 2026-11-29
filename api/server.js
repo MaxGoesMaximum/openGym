@@ -64,6 +64,7 @@ import { currentConsent } from './consent.js';
 import { oidcConfig } from './oidc/config.js';
 import { createProvider } from './oidc/provider.js';
 import { oidcRoutes } from './oidc/routes.js';
+import { createPlanner } from './planner/index.js';
 
 const PORT = +(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
@@ -163,6 +164,9 @@ const SECRET = fs.readFileSync(secretFile, 'utf8').trim();
 // Integrations (integrations/, docs/INTEGRATIONS.md): off unless INTEGRATIONS names some. Their
 // connections live in DATA_DIR/integrations/, sealed with a key derived from SECRET.
 const integrations = createIntegrations({ dataDir: DATA, secret: SECRET, version: '1' });
+// Setline's planner (planner/index.js, SETLINE.md): per-profile proposals under DATA_DIR/setline/.
+// readState, userNow and db are read when it runs, not now.
+const planner = createPlanner({ dataDir: DATA, readState: uid => readState(uid), userNow: tz => userNow(tz), users: () => db.users.filter(u => !u.disabled) });
 
 const dbFile = path.join(DATA, 'db.json');
 // Every account, passkey and invite. Only a missing file starts empty: an unreadable one (a write
@@ -580,6 +584,9 @@ function commitState(uid, cur, state, { overRead = false, stamped = false } = {}
   // A finished workout, a record or a weigh-in the profile's integrations asked to hear about:
   // queued for delivery (integrations/outbox.js), never sent from inside this request.
   try { integrations.onStateWrite(uid, cur, state); } catch (e) { console.error('integrations onStateWrite', e); }
+  // Setline's planner (planner/index.js): recalculates the next session's recommendation after
+  // a workout is saved, corrected or deleted. Queued, never inside this request.
+  try { planner.onStateWrite(uid, cur, state); } catch (e) { console.error('setline onStateWrite', e); }
   return { status: 200, body: { ok: true, ts: state._ts || null, rev: curRev + 1, wid: state._wid } };
 }
 // Missed-workout nudge (nudge.js): opt-in on top of the reminder, so it needs everything the
@@ -3605,6 +3612,10 @@ const routes = {
   // a cycle. Every one of them is inert while the feature is unconfigured.
   ...coachRoutes({ json, readBody, readSession, requireAdmin }),
 
+  /* ---------- Setline planner ---------- */
+  // planner/index.js: the next session and the weekly review, deterministic, per profile.
+  ...planner.routes({ json, readBody, readSession }),
+
   /* ---------- integrations ---------- */
   // integrations/routes.js, handed the same helpers. With INTEGRATIONS unset they answer an empty
   // list (GET) or 404 "off", so the routes exist on every server and the app can tell.
@@ -3648,6 +3659,7 @@ coachJobs.setProposalHook((uid, pending) => {
 });
 integrations.start();
 startCadence({ users: () => db.users.filter(u => !u.disabled), userNow, skip: uid => !stateSummary(uid)?.consent });
+planner.start();
 startWarmup();
 
 // node's requestTimeout is one number for every route, and it is half an hour (below) for the

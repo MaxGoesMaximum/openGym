@@ -1,3 +1,5 @@
+import SetlineProgress from '../components/SetlineProgress.jsx'
+import { isUpper } from '../lib/setline-mode.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { scrollToTop } from '../lib/scroll-top.js'
 import { useNavigate } from 'react-router-dom'
@@ -873,7 +875,10 @@ export default function Stats() {
   const timeCard = workouts.some(w => entryTimes(w).length)
   // With Effort off the time per exercise moves to the end of Lifts, so no part is a lone card.
   const hasEffortSect = effortCard || (effortOn && timeCard)
+  const upper = isUpper(S)
   const sections = [
+    // Setline (SETLINE.md): the plan, the weekly review and the strength lift, first.
+    ...(upper ? [{ value: 'upper', label: t('Upper Body') }] : []),
     { value: 'overview', label: t('Overview') },
     ...(bodyOn ? [{ value: 'body', label: t('Body') }] : []),
     { value: 'lifts', label: t('Lifts') },
@@ -920,6 +925,10 @@ export default function Stats() {
         that jumps to them and follows the scroll. It is still one page: every card is where a
         scroll finds it. /stats?section=lifts (and body, effort) opens on that part. */}
     <StatsIndex sections={sections} />
+
+    {upper && <section className="stats-sect" id="stats-upper" data-stats-sect="upper" aria-label={t('Upper Body')}>
+      <SetlineProgress />
+    </section>}
 
     <section className="stats-sect" id="stats-overview" data-stats-sect="overview" aria-label={t('Overview')}>
     {/* The headline numbers as one divided card: three across, the lifetime total under them at

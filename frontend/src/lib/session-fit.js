@@ -90,10 +90,36 @@ export function estimateSec(entries, { restSec = 90, warmupRestSec = null } = {}
 
 export const estimateMin = (entries, opts) => Math.max(1, Math.round(estimateSec(entries, opts) / 60))
 
-// A stable key per entry, so what was removed can find its exercise again after a swap or a move.
+// A stable identity per exercise occurrence (`fk`), so the marker, the rest timer and what a fit
+// removed can find their exercise again after a fit, a swap or a move, and so two occurrences of
+// one exercise are never confused. Given once and kept on the entry for the rest of the session.
 let keySeq = 0
+const newKey = id => `${id}~${Date.now().toString(36)}${(keySeq++).toString(36)}`
 function ensureKeys(entries) {
-  for (const e of entries) if (!e.fk) e.fk = `${e.id}~${Date.now().toString(36)}${(keySeq++).toString(36)}`
+  for (const e of entries) if (!e.fk) e.fk = newKey(e.id)
+}
+/** Give every entry of `entries` its occurrence id, in place. True when one was missing. */
+export function ensureOccurrenceIds(entries) {
+  let added = false
+  for (const e of entries || []) if (e && !e.fk) { e.fk = newKey(e.id); added = true }
+  return added
+}
+
+/**
+ * Where the marker goes after a fit. The same occurrence when it survived; when it was removed,
+ * the next occurrence after it (in the order before the fit) that is still there and has a set
+ * left, else the first one with a set left, else 0. `before`: the occurrence ids before the fit.
+ */
+export function curAfterFit(entries, before, curKey) {
+  const at = entries.findIndex(e => e.fk === curKey)
+  if (at >= 0) return at
+  const open = e => (e?.sets || []).some(s => !s.done)
+  const from = Math.max(0, before.indexOf(curKey))
+  for (const key of before.slice(from + 1)) {
+    const k = entries.findIndex(e => e.fk === key)
+    if (k >= 0 && open(entries[k])) return k
+  }
+  return Math.max(0, entries.findIndex(open))
 }
 
 function setTargetSets(entry) {
@@ -131,7 +157,7 @@ export function fitSession(entries, { budgetMin, restSec = 90, warmupRestSec = n
 
   const takeRow = (entry, i) => {
     const [row] = entry.sets.splice(i, 1)
-    removed.sets.push({ fk: entry.fk, row, at: i })
+    removed.sets.push({ fk: entry.fk, id: entry.id, row, at: i })
     setTargetSets(entry)
   }
 

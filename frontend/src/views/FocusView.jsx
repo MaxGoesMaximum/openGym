@@ -38,6 +38,7 @@ import CardioEffortChip from '../components/CardioEffortChip.jsx'
 import { adjustRestSheet } from '../components/RestTimer.jsx'
 import { restNextLine } from '../lib/rest-next.js'
 import { setlineLastLine } from '../lib/setline-last.js'
+import { nextSetSuggestion } from '../lib/setline-rest.js'
 
 const clockOf = sec => Math.floor(Math.max(0, sec) / 60) + ':' + String(Math.max(0, sec) % 60).padStart(2, '0')
 
@@ -221,6 +222,13 @@ export default function FocusView({
     return () => clearTimeout(id)
   }, [record?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastLine = setlineLastLine(S, entry, setIdx, last, mode)
+  // During the rest after a set of this exercise: a suggestion for its next set, when the set just
+  // done gives clear evidence (lib/setline-rest.js). Use sets that row's weight; Keep hides it.
+  const [keptFor, setKeptFor] = useState(null)
+  const suggestion = resting && timer.forIdx === entryIdx && timer.forSet != null && mode === 'reps'
+    ? nextSetSuggestion(entry, timer.forSet, (w, dir) => stepLoad(w, loadStep, dir)) : null
+  const suggestKey = suggestion ? `${entryIdx}:${suggestion.idx}:${timer.forSet}` : null
+  const showSuggest = suggestion && keptFor !== suggestKey
 
   const sideFields = side => {
     const sideSet = set.sides[side]
@@ -458,6 +466,11 @@ export default function FocusView({
           <button type="button" className="sl-skip" onClick={() => useUI.getState().skipRest()}>{t('Skip rest')}</button>
           <div className="sl-rest-label">{timer.kind === 'switch' ? t('Switch sides') : timer.paused ? t('Rest paused') : t('Rest')}</div>
           {restLine && <div className="sl-rest-next">{t('Next')}: <b>{restLine}</b></div>}
+          {showSuggest && <div className="sl-suggest" role="group" aria-label={t('Suggestion for the next set')}>
+            <span className="t"><b>{fmtNum(suggestion.w)} {S.unit}</b> · {t(...suggestion.reason)}</span>
+            <button type="button" className="use" onClick={() => { onField(suggestion.idx, 'w', suggestion.w); setKeptFor(suggestKey) }}>{t('Use')}</button>
+            <button type="button" onClick={() => setKeptFor(suggestKey)}>{t('Keep')}</button>
+          </div>}
           <div className="sl-rest-bar" aria-hidden="true"><span style={{ transform: `scaleX(${timer.total > 0 ? Math.max(0, Math.min(1, timer.left / timer.total)) : 0})` }} /></div>
         </div>
           : <Button variant="primary" icon="check" data-tour="tick" className={'sl-log' + (ticked ? ' ticked' : '')} aria-label={t('Complete set')} onClick={complete}>{set.done ? t('Logged') : t('Log set')}</Button>}

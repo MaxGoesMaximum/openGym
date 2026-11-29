@@ -11,8 +11,9 @@ import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { exOr } from '../lib/exercises.js'
 import { todayISO } from '../lib/format.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
-import { fitSession, restoreSession, applyFit, fitSummary, estimateSec, BUDGETS } from '../lib/session-fit.js'
+import { fitSession, restoreSession, applyFit, fitSummary, estimateSec, BUDGETS, ensureOccurrenceIds, curAfterFit } from '../lib/session-fit.js'
 import { isWarmupRow } from '../lib/workout-model.js'
+import { setlineOf, pinsFor, clampMinutes } from '../lib/setline-mode.js'
 import { Button } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { startOrPreview } from './StartSheets.jsx'
@@ -62,25 +63,34 @@ export function applyPendingFit() {
 
 /** Apply a budget to the running session, keeping the marker and the rest on their exercise. */
 export function applyFitNow(budget, prioKeys) {
+  ensureActiveOids()
   const st = St()
   if (!st.active) return
-  const curKey = st.active.entries[st.active.cur]?.fk || st.active.entries[st.active.cur]?.id
+  // Identity, not position or exercise id: the occurrence the marker and the rest belong to.
+  const before = st.active.entries.map(e => e.fk)
+  const curKey = st.active.entries[st.active.cur]?.fk ?? null
   const tm = ui().timer
-  const restKey = tm?.forIdx != null ? (st.active.entries[tm.forIdx]?.fk || st.active.entries[tm.forIdx]?.id) : null
+  const restKey = tm?.forIdx != null ? st.active.entries[tm.forIdx]?.fk ?? null : null
   ui().stopWork()
   useStore.getState().update(s => {
     if (prioKeys) s.active.entries.forEach((e, i) => { if (prioKeys.has(keyOf(e, i))) e.prio = true; else delete e.prio })
     applyFit(s.active, budget, fitOpts(s))
-    const find = k => s.active.entries.findIndex(e => (e.fk || e.id) === k)
-    const at = curKey != null ? find(curKey) : -1
-    s.active.cur = at >= 0 ? at : Math.max(0, s.active.entries.findIndex(e => e.sets?.some(x => !x.done)))
+    s.active.cur = curAfterFit(s.active.entries, before, curKey)
     s.active.fitChecked = true
   }, true)
   if (tm && restKey != null) {
     const A = St().active
-    const forIdx = A.entries.findIndex(e => (e.fk || e.id) === restKey)
+    const forIdx = A.entries.findIndex(e => e.fk === restKey)
+    // The rest keeps running either way; it only loses its exercise when that exercise went.
     useUI.setState({ timer: forIdx >= 0 ? { ...tm, forIdx } : (({ forIdx: _f, forSet: _s, ...kept }) => kept)(tm) })
   }
+}
+
+/** Give the running session's exercises their occurrence ids (lib/session-fit.js), once. */
+export function ensureActiveOids() {
+  const A = St().active
+  if (!A || !A.entries.some(e => !e.fk)) return
+  useStore.getState().update(s => { ensureOccurrenceIds(s.active.entries) }, true)
 }
 
 const keyOf = (e, i) => e.fk || `${e.id}#${i}`
@@ -104,12 +114,23 @@ function FitSheet({ ids, during, initial, close }) {
     return buildCombinedEntries(st, ids).entries
   }, [during, ids, st.active, st.routines]) // eslint-disable-line react-hooks/exhaustive-deps
   const [prio, setPrio] = useState(() => {
-    if (during) return new Set(base.map((e, i) => (e.prio ? keyOf(e, i) : null)).filter(Boolean))
+    if (during) {
+      const flagged = base.map((e, i) => (e.prio ? keyOf(e, i) : null)).filter(Boolean)
+      if (flagged.length || st.active?.fitChecked) return new Set(flagged)
+      const pinned = pinsFor(st, st.active?.routineIds)
+      return new Set(base.map((e, i) => (pinned.includes(e.id) ? keyOf(e, i) : null)).filter(Boolean))
+    }
     const saved = readPendingFit()
     if (saved && sameIds(saved.ids, ids)) return new Set(base.map((e, i) => (saved.prio?.includes(e.id) ? keyOf(e, i) : null)).filter(Boolean))
-    // A first guess: the first exercise of the session, usually the main lift.
+    // The exercises pinned in these routines (Upper Body setup), else a first guess: the first
+    // exercise of the session, usually the main lift.
+    const pinned = pinsFor(st, ids)
+    if (pinned.length) return new Set(base.map((e, i) => (pinned.includes(e.id) ? keyOf(e, i) : null)).filter(Boolean))
     return new Set(base.length ? [keyOf(base[0], 0)] : [])
   })
+  // A length of your own (10 to 120 min), remembered on the profile for next time.
+  const [custom, setCustom] = useState(() => setlineOf(st).customMin || 30)
+  const isCustom = budget > 0 && !BUDGETS.includes(budget)
   // Each exercise carries its key into the fit, so the list below can tell what happened to it.
   const marked = useMemo(() => base.map((e, i) => ({ ...e, fk: keyOf(e, i), prio: prio.has(keyOf(e, i)) })), [base, prio])
   const opts = fitOpts(st)
@@ -120,6 +141,7 @@ function FitSheet({ ids, during, initial, close }) {
 
   const apply = () => {
     close()
+    if (isCustom && setlineOf(st).customMin !== budget) useStore.getState().update(s => { s.setline = { ...(s.setline || {}), customMin: budget } })
     if (during) { applyFitNow(budget, prio); return }
     writePendingFit({ ids: [].concat(ids || []), budget, prio: base.filter((e, i) => prio.has(keyOf(e, i))).map(e => e.id), d: todayISO() })
     startOrPreview(ids)
@@ -130,8 +152,14 @@ function FitSheet({ ids, during, initial, close }) {
     <h3>{during ? t('Time left') : t('How much time do you have?')}</h3>
     <div className="sl-fit" role="group" aria-label={t('Session length')}>
       {BUDGETS.map(b => <button key={b} type="button" aria-pressed={budget === b} onClick={() => setBudget(b)}>{t('{0} min', b)}</button>)}
+      <button type="button" aria-pressed={isCustom} onClick={() => setBudget(custom)}>{isCustom ? t('{0} min', budget) : t('Custom')}</button>
       <button type="button" aria-pressed={!(budget > 0)} onClick={() => setBudget(null)}>{t('Full')}</button>
     </div>
+    {isCustom && <div className="sl-custom" role="group" aria-label={t('Custom length')}>
+      <button type="button" aria-label={t('5 minutes less')} onClick={() => { const v = clampMinutes(budget - 5); setCustom(v); setBudget(v) }}><Icon name="minus" /></button>
+      <span>{t('{0} min', budget)}</span>
+      <button type="button" aria-label={t('5 minutes more')} onClick={() => { const v = clampMinutes(budget + 5); setCustom(v); setBudget(v) }}><Icon name="plus" /></button>
+    </div>}
     <div className="sl-fit-preview" role="status" style={{ marginTop: 12 }}>
       <div className="big">{summary}</div>
       {result && !result.feasible && <div className="note">{t('{0} min is not enough for your priorities. This is the shortest version that keeps them.', budget)}</div>}
@@ -163,5 +191,7 @@ function FitSheet({ ids, during, initial, close }) {
 }
 
 /** `ids`: the routines Start would begin; `during`: fit the running session instead. */
-export const sessionFitSheet = ({ ids, during = false, budget } = {}) =>
-  ui().openSheet(close => <FitSheet ids={[].concat(ids || [])} during={during} initial={budget} close={close} />)
+export const sessionFitSheet = ({ ids, during = false, budget } = {}) => {
+  if (during) ensureActiveOids()
+  return ui().openSheet(close => <FitSheet ids={[].concat(ids || [])} during={during} initial={budget} close={close} />)
+}
