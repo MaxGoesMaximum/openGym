@@ -26,7 +26,7 @@ import { weightIncrement, addStep } from './progression.js'
 import { weeklyMuscleSets } from './muscle-targets.js'
 import { setlineOf, PRIORITY_GROUPS } from './setline-mode.js'
 import { t } from './i18n-core.js'
-import { fmtNum } from './format.js'
+import { fmtNum, exerciseNameText, weekKey, weekStartOf } from './format.js'
 
 export const PLANNER_VERSION = 1
 export const TARGET_BY = 'Setline'
@@ -35,7 +35,7 @@ const DAY = 86400000
 // --- small helpers ------------------------------------------------------------------------------
 
 const isoAdd = (iso, days) => new Date(Date.parse(iso + 'T12:00:00Z') + days * DAY).toISOString().slice(0, 10)
-const nameOf = id => EXIDX[id]?.n || id
+const nameOf = id => (EXIDX[id] ? exerciseNameText(EXIDX[id]) : id)
 const rirOf = s => (s?.rir != null && Number.isFinite(+s.rir) ? +s.rir : s?.rpe != null && Number.isFinite(+s.rpe) ? 10 - +s.rpe : null)
 const workDone = entry => (entry?.sets || []).filter(s => s?.done && !isWarmupRow(s))
 const kg = (S, w) => `${fmtNum(w)} ${S?.unit || 'kg'}`
@@ -129,10 +129,13 @@ function planExercise(S, routine, cfg, slot) {
   const top = Math.max(...done.map(s => +s.w || 0))
   const work = workRows(current)
   if (plan.kind === 'up' && avg <= 0.5 && top > 0) {
-    // The progression would add load, but the last sets were at failure: hold the weight.
-    const proposed = current.map(r => (r.warmup ? r : { ...r, w: Math.min(r.w, top) }))
+    // The progression would add load, but the last sets were at failure: hold the weight, and the
+    // reps reached at it (a rep range would otherwise drop back to its bottom with the weight).
+    const lastReps = Math.min(...done.filter(s => (+s.w || 0) === top).map(s => +s.r || 0))
+    const capReps = Number(cfg.reps) || lastReps
+    const proposed = current.map(r => (r.warmup ? r : r.w > top ? { ...r, w: top, r: Math.min(capReps, Math.max(r.r, lastReps)) } : r))
     if (!sameRows(proposed, current)) {
-      return { ...item, proposed, change: 'hold', why: t('Last time every rated set was at RIR {0} or less ({1}). Hold {2} for one more session before adding load.', fmtNum(Math.round(avg * 10) / 10), cites[0].sets, kg(S, top)) }
+      return { ...item, proposed, change: 'hold', why: t('Last time every rated set was at RIR {0} or less. Hold {1} for one more session before adding load.', fmtNum(Math.round(avg * 10) / 10), kg(S, top)) }
     }
   }
   if ((plan.kind === 'hold' || plan.kind == null) && avg >= 3 && goal > 0 && done.every(s => (+s.r || 0) >= goal) && top > 0 && work.length) {
@@ -141,7 +144,7 @@ function planExercise(S, routine, cfg, slot) {
     const next = addStep(top, inc, inc)
     if (next > top) {
       const proposed = current.map(r => (r.warmup ? r : { ...r, w: Math.max(r.w, next) }))
-      return { ...item, proposed, change: 'up', why: t('Last time every set reached {0} reps with RIR {1} on average ({2}). Add {3}.', goal, fmtNum(Math.round(avg * 10) / 10), cites[0].sets, kg(S, next - top)) }
+      return { ...item, proposed, change: 'up', why: t('Last time every set reached {0} reps with RIR {1} on average. Add {2}.', goal, fmtNum(Math.round(avg * 10) / 10), kg(S, next - top)) }
     }
   }
   return item
@@ -229,7 +232,9 @@ export function weeklyReview(S, { today }) {
     for (const r of routines) r.ex.forEach(e => { const k = trains(e.id, key); if (k >= 0.5 && (e.sets || 0) < 6 && (!best || k > best.k)) best = { r, e, k } })
     if (!best) continue
     // Last week's sessions of it, and the sets that were skipped for time, as evidence.
-    const wk = history(S).filter(w => w.d >= isoAdd(lastWeekDay, -6) && w.d <= isoAdd(lastWeekDay, 6))
+    // The same calendar week the sets were counted in (the profile's week start).
+    const ws = weekStartOf(S), key0 = weekKey(lastWeekDay, ws)
+    const wk = history(S).filter(w => weekKey(w.d, ws) === key0)
     const cites = wk.map(w => {
       const e = w.entries.find(x => x.id === best.e.id)
       const skipped = (w.fit?.skipped || []).find(x => x.id === best.e.id)

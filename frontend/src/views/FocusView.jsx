@@ -466,11 +466,13 @@ export default function FocusView({
           <button type="button" className="sl-skip" onClick={() => useUI.getState().skipRest()}>{t('Skip rest')}</button>
           <div className="sl-rest-label">{timer.kind === 'switch' ? t('Switch sides') : timer.paused ? t('Rest paused') : t('Rest')}</div>
           {restLine && <div className="sl-rest-next">{t('Next')}: <b>{restLine}</b></div>}
-          {showSuggest && <div className="sl-suggest" role="group" aria-label={t('Suggestion for the next set')}>
+          {/* Always one line, so the panel keeps its height whether or not there is a suggestion,
+              and the bottom of the action area never moves during the rest. */}
+          {showSuggest ? <div className="sl-suggest" role="group" aria-label={t('Suggestion for the next set')}>
             <span className="t"><b>{fmtNum(suggestion.w)} {S.unit}</b> · {t(...suggestion.reason)}</span>
             <button type="button" className="use" onClick={() => { onField(suggestion.idx, 'w', suggestion.w); setKeptFor(suggestKey) }}>{t('Use')}</button>
             <button type="button" onClick={() => setKeptFor(suggestKey)}>{t('Keep')}</button>
-          </div>}
+          </div> : <div className="sl-suggest quiet"><span className="t">{t('Next set as planned.')}</span></div>}
           <div className="sl-rest-bar" aria-hidden="true"><span style={{ transform: `scaleX(${timer.total > 0 ? Math.max(0, Math.min(1, timer.left / timer.total)) : 0})` }} /></div>
         </div>
           : <Button variant="primary" icon="check" data-tour="tick" className={'sl-log' + (ticked ? ' ticked' : '')} aria-label={t('Complete set')} onClick={complete}>{set.done ? t('Logged') : t('Log set')}</Button>}

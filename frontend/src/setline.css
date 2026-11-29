@@ -347,8 +347,11 @@ body.sl-focus-rest .focus-view .focus-skip { visibility: hidden; }
 .sl-today-link { display: block; margin-top: 10px; font-size: var(--fs-footnote); color: var(--acc-ink); font-weight: 600; min-height: 32px; text-align: start; }
 
 /* Rest: a suggestion for the next set, with Use or Keep. */
-.sl-suggest { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--sep); font-size: var(--fs-footnote); color: var(--label-2); }
+.sl-suggest { grid-column: 1 / -1; min-height: 45px; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--sep); font-size: var(--fs-footnote); color: var(--label-2); }
 .sl-suggest .t { flex: 1; min-width: 0; }
 .sl-suggest .t b { color: var(--label); }
 .sl-suggest button { min-height: 36px; padding: 0 12px; border-radius: 9px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--sep); color: var(--label); }
 .sl-suggest button.use { background: var(--acc); color: var(--on-acc); box-shadow: none; }
+
+/* The slot is as tall as the rest panel, so Log set and the panel share one bottom edge. */
+.sl-slot { min-height: 186px; }

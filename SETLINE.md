@@ -18,6 +18,11 @@ openGym's code stays as close to upstream as possible. The Setline changes live 
 - Small hooks in `views/Home.jsx` (the Today card), `views/FocusView.jsx` (the set log and rest
   slot), `views/Workout.jsx` (busy, time left, one vibration per action) and `sheets.jsx` (the
   Next time card). New profiles start on mint and the Focus layout (`store/useStore.js` freshState).
+- `frontend/src/lib/setline-mode.js`, `setline-planner.js`, `setline-client.js`, `setline-rest.js`:
+  Upper Body mode, the deterministic planner, its client, and the next-set suggestion during rest.
+- `frontend/src/components/SetlineSetup.jsx`, `SetlineProgress.jsx`: setup and Progress → Upper Body.
+- `api/planner/`: the planner on the server (routes `/api/setline/*`, weekly review tick).
+- `api/Dockerfile` builds from the repository root (`docker-compose.yml`, CI) to carry `frontend/src`.
 - `SETLINE.md`: this file.
 
 ## What Setline changes during a workout
@@ -34,6 +39,83 @@ openGym's code stays as close to upstream as possible. The Setline changes live 
   first, then the picker on the same muscle and your gym's equipment).
 - **Finish**: one "Next time" card for a priority lift, from the normal progression, with the
   reason.
+
+## Upper Body mode
+
+Today → **Set up Upper Body** (or Progress → Upper Body → Edit):
+
+- **Mode:** Upper Body (a Push → Pull rotation) or Other training (openGym as usual; your Upper
+  Body choices are kept).
+- **Two priority groups:** shoulders (side and rear delts), lats, chest, arms, upper back.
+- **Strength lift (optional):** for example the bench press. Its progress is shown on its own,
+  apart from muscle-group volume.
+- **Push and Pull:** pick your routines, or let Setline create both.
+- **Pins per routine:** pinned exercises keep every set, planned warm-up and rest when you
+  shorten a session.
+
+Session length: **25 min · 40 min · Custom · Full**, before or during a session. You always see a
+preview first. Logged sets and pinned exercises are never removed. Sets skipped for time are
+saved on the workout (`w.fit`) and lower that session's target, so progression and the weekly
+review never read them as missed reps. The routine itself does not change.
+
+## The planner (server)
+
+`frontend/src/lib/setline-planner.js` runs on the server (`api/planner/`) and, for a guest or
+offline, in the app. It is deterministic: no AI, no API keys.
+
+- **Next session:** after every save, correction or deletion of a workout, it builds targets for
+  the next Push or Pull. It uses openGym's own progression rules, comparable logged sets, your
+  gym's equipment and RIR (when at least two sets were rated). Each change states why and cites
+  the session and sets behind it.
+- **Weekly review:** on your review day (Sunday by default) after 18:00 in the profile's
+  timezone, or with **Review now**. At most two changes, for example "move an often-skipped
+  exercise earlier" or "add one set for a priority group under its range". "Keep the plan" is a
+  valid answer.
+- **Approval:** Progress → Upper Body shows what would change. **Use** writes a one-session
+  `sessionTargets` entry (or the routine change). Every proposal carries a fingerprint of its
+  data. An approval with an old fingerprint is refused and the fresh proposal shown instead, and
+  approving twice does nothing extra. Targets you or a coach set yourself, and newer edits, are
+  kept.
+- Proposals are stored per profile in `./data/setline/<profile id>.json`, never in your synced
+  profile. Workouts in progress and completed logs are never changed. The optional AI Coach is
+  untouched: the planner's numbers are the ones that get applied.
+
+## Run it on your Proxmox Docker VM
+
+```bash
+git clone https://github.com/MaxGoesMaximum/openGym setline && cd setline
+cp .env.example .env
+docker compose build          # builds api (repo root as context, carries frontend/src) and web
+docker compose up -d
+docker compose ps             # both healthy after ~30 s
+```
+
+- **Update:** `git pull && docker compose build && docker compose up -d`.
+- **Data:** everything is in `./data` next to `docker-compose.yml`. That includes profiles,
+  passkeys and uploads, plus `./data/setline/` with the planner's proposals. Back it up with
+  `tar czf setline-data-$(date +%F).tgz data/`.
+- **No AI:** the planner needs no AI credentials. Leave `API_TARGET` unset.
+
+### Private HTTPS with Tailscale Serve
+
+Passkeys need HTTPS on a real hostname. On the VM (with Tailscale installed and logged in):
+
+```bash
+tailscale serve --bg 8080      # https://<vm-name>.<tailnet>.ts.net → localhost:8080
+tailscale serve status
+```
+
+Then set these in `.env` and run `docker compose up -d` again. Use `up -d`, not `restart`, so
+the new environment is read.
+
+```bash
+RP_ID=<vm-name>.<tailnet>.ts.net
+ORIGIN=https://<vm-name>.<tailnet>.ts.net
+FIRST_USER_ADMIN=1     # optional, before creating the first profile
+```
+
+Only devices on your tailnet can reach it. Open the URL on your iPhone (with Tailscale on),
+create your profile, and pair the Setline app under Settings → Account.
 
 ## 1. Check your certificate first
 

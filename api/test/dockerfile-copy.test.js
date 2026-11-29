@@ -14,12 +14,16 @@ const read = f => fs.readFileSync(path.join(API, f), 'utf8');
 
 // Every `./name.js` a file imports, statically or dynamically — root-level only; coach/ is
 // copied as a whole directory.
+// The image is built from the repository root (Setline: api/Dockerfile carries frontend/src for the
+// planner), so its COPY lines name api/<file>; the names are read without that prefix.
+const strip = f => f.replace(/^api\//, '')
+const copyLine = lines => lines.find(l => /^COPY\s+(api\/)?server\.js\b/.test(l))
 const rootImports = src => [...src.matchAll(/(?:from\s+|import\s*\(\s*)['"]\.\/([^'"/]+\.js)['"]/g)].map(m => m[1]);
 
 test('every root-level module server.js needs is on the Dockerfile COPY line', () => {
-  const line = read('Dockerfile').split('\n').find(l => /^COPY\s+server\.js\b/.test(l));
+  const line = copyLine(read('Dockerfile').split('\n'));
   assert.ok(line, 'the COPY line that carries server.js');
-  const copied = new Set(line.trim().split(/\s+/).slice(1, -1));
+  const copied = new Set(line.trim().split(/\s+/).slice(1, -1).map(strip));
 
   const needed = new Set(['server.js']);
   const queue = ['server.js'];
@@ -36,7 +40,7 @@ test('every root-level module server.js needs is on the Dockerfile COPY line', (
 
 test('the integrations directory is copied whole, like coach/', () => {
   const lines = read('Dockerfile').split('\n');
-  assert.ok(lines.some(l => /^COPY\s+integrations\s+\.\/integrations\s*$/.test(l)), 'COPY integrations ./integrations in api/Dockerfile');
+  assert.ok(lines.some(l => /^COPY\s+(api\/)?integrations\s+\.\/integrations\s*$/.test(l)), 'COPY api/integrations ./integrations in api/Dockerfile');
   assert.match(read('server.js'), /from '\.\/integrations\/index\.js'/);
 });
 
@@ -45,8 +49,10 @@ const relImports = src => [...src.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*|^\s*im
 
 test('every local module and folder server.js reaches, at any depth, is copied into the image', () => {
   const lines = read('Dockerfile').split('\n');
-  const files = new Set(lines.find(l => /^COPY\s+server\.js\b/.test(l)).trim().split(/\s+/).slice(1, -1));
-  const dirs = new Set(lines.map(l => l.match(/^COPY\s+([\w-]+)\s+\.\/\1\/?\s*$/)?.[1]).filter(Boolean));
+  const files = new Set(copyLine(lines).trim().split(/\s+/).slice(1, -1).map(strip));
+  const dirs = new Set(lines.map(l => l.match(/^COPY\s+(?:api\/)?([\w-]+)\s+\.\/\1\/?\s*$/)?.[1]).filter(Boolean));
+  // Outside api/, only frontend/src, and only when the image carries it at the same relative place.
+  const carriesFrontend = lines.some(l => /^COPY\s+frontend\/src\s+\/app\/frontend\/src\s*$/.test(l)) && lines.some(l => /^WORKDIR\s+\/app\/api\s*$/.test(l));
 
   const seen = new Set(['server.js']);
   const queue = ['server.js'];
@@ -55,14 +61,14 @@ test('every local module and folder server.js reaches, at any depth, is copied i
     const file = queue.shift();
     for (const spec of relImports(read(file))) {
       const rel = path.relative(API, path.resolve(API, path.dirname(file), spec));
-      if (rel.startsWith('..')) { outside.push(`${file} -> ${spec}`); continue; }
+      if (rel.startsWith('..')) { if (!(carriesFrontend && rel.startsWith(path.join('..', 'frontend', 'src') + path.sep))) outside.push(`${file} -> ${spec}`); continue; }
       if (seen.has(rel) || !fs.existsSync(path.join(API, rel))) continue;
       seen.add(rel);
       if (/\.m?js$/.test(rel)) queue.push(rel);
     }
   }
   assert.ok(seen.has('oidc/config.js') && seen.has('coach/jobs.js'), 'the walk reaches into the folders');
-  assert.deepEqual(outside, [], 'the image only holds api/, so nothing may import from outside it');
+  assert.deepEqual(outside, [], 'the image holds api/ and frontend/src only, so nothing may import from anywhere else');
   const missing = [...seen].filter(f => {
     const top = f.split(path.sep)[0];
     return top === f ? !files.has(f) : !dirs.has(top);

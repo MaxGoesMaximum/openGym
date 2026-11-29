@@ -64,6 +64,12 @@ describe('planNext with RIR', () => {
     expect(bench.why).toMatch(/RIR 0/)
     expect(bench.cites[0].d).toBe(day(5))
     expect(p.target.ex.some(e => e.id === '0025')).toBe(true)
+    // A rep-range exercise held at its weight keeps the reps it reached, not the bottom of the range.
+    const incline = p.items.find(x => x.id === '0314')
+    expect(incline.change).toBe('hold')
+    const last = incline.current.filter(r => !r.warmup)
+    expect(incline.proposed.filter(r => !r.warmup).every(r => r.r === 12)).toBe(true)
+    expect(last.length).toBeGreaterThan(0)
   })
   it('a corrected or deleted workout changes the fingerprint', () => {
     const S = profile()
