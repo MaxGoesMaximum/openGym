@@ -236,6 +236,6 @@ export function applyFit(active, budgetMin, opts) {
 /** The one-line preview: "~27 min · 4 exercises · 3 sets fewer". Words come from `t`/`tn`. */
 export function fitSummary(result, { t, tn }) {
   const parts = [`~${Math.max(1, Math.round(result.estSec / 60))} min`, tn('{0} exercise', '{0} exercises', result.exercises)]
-  if (result.setsRemoved > 0) parts.push(tn('{0} set fewer', '{0} sets fewer', result.setsRemoved))
+  if (result.setsRemoved > 0) parts.push(t('{0} fewer', tn('{0} set', '{0} sets', result.setsRemoved)))
   return parts.join(' · ')
 }

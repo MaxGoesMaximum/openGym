@@ -146,7 +146,7 @@ function FitSheet({ ids, during, initial, close }) {
         const now = after ? after.get(k) : null
         const gone = !!result && !now
         const fewer = now ? workCount(e) - workCount(now) : 0
-        const note = gone ? t('Left out') : fewer > 0 ? tn('{0} set fewer', '{0} sets fewer', fewer) : on ? t('Priority') : ''
+        const note = gone ? t('Left out') : fewer > 0 ? t('{0} fewer', tn('{0} set', '{0} sets', fewer)) : on ? t('Priority') : ''
         return <div key={k} className="lrow">
           <button type="button" className="sl-pin" aria-pressed={on} aria-label={on ? t('Priority: {0}', exerciseNameFor(ex)) : t('Mark {0} as priority', exerciseNameFor(ex))} onClick={() => toggle(k)}><Icon name="pin" /></button>
           <span className="lrow-m">

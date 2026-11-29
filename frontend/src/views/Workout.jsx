@@ -605,7 +605,6 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       { items: [
         { icon: 'note', label: entry.note ? t('Edit note') : t('Add note'), sub: entry.note || undefined, onClick: () => exerciseNoteSheet(entryIdx) },
         onSwap && { icon: 'swap', label: t('Swap exercise'), onClick: onSwap, disabled: busy },
-        onBusy && { icon: 'hourglass', label: t('Equipment busy'), sub: t('Do it later, or swap'), onClick: onBusy },
         // The slot's planned backups (#649), one tap each: the machine is taken, the plan says what next.
         ...(onSwapBackup ? backups.map(b => ({ icon: 'swap', label: t('Swap to {0}', exerciseNameText(b)), sub: entry.target?.subCfg?.[b.id] ? t('Planned backup, with its own plan') : t('Planned backup, same sets and reps'), onClick: () => onSwapBackup(b.id), disabled: busy })) : []),
         { icon: 'sunrise', label: t('Add warm-up set'), onClick: onAddWarmup },
@@ -631,6 +630,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           onMoveDown && { icon: 'chevronDown', label: t('Move down'), onClick: onMoveDown, disabled: busy || !canMoveDown },
         ] },
         { title: t('This session'), items: [
+          onBusy && { icon: 'hourglass', label: t('Equipment busy'), sub: t('Do it later, or swap'), onClick: onBusy },
           // Your own form video of the set about to be done (lib/set-videos.js filmTarget). Under
           // More here: the set's own menu has it on show, one tap from the set number.
           filmAt >= 0 && { icon: 'camera', label: t('Film a set'), sub: setTitle(entry.sets[filmAt], filmAt), onClick: () => filmSet(filmAt) },

@@ -152,7 +152,11 @@ export default function Home() {
       editingSaved={editingSaved} onStart={onToday} next={next} rotating={rotating} wkStart={wkStart} doneDays={doneDays}
       left={left} />
 
-    {!splitDay ? null : <div className="card">
+    {/* openGym's own card stays: the rotation's session chips, pinned sessions and a day split into
+        separate sessions live here. In Setline the parts the card above already shows (the today
+        row, the weekday strip, the count and the picker) are hidden by setline.css, so Start is
+        one button; a rotation keeps its chips, a split day its rows. */}
+    <div className={'card sl-legacy' + (rotating ? ' sl-rot' : '') + (splitDay ? ' sl-split' : '')}>
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
       {progChip && <button type="button" className="chip ichip prog-chip" onClick={() => nav('/plan/programmes')}><Icon name="calendar" /><span>{progChip}</span></button>}
       {/* A coach week runs by order, not by weekday, so its progress row stands in for the
@@ -228,7 +232,7 @@ export default function Home() {
         </Button>
       </div>}
       <SeasonDeco spot="home-hero" />
-    </div>}
+    </div>
 
     {/* Monday: Your week; the 1st: Your month (lib/recap.js). Off in Settings → Look & Home. */}
     <RecapHomeCard S={S} />
@@ -362,7 +366,7 @@ function SetlineToday({ S, todayRoutines, todayName, doneToday, editingSaved, on
       <span className="m" aria-hidden="true">{done ? <Icon name="check" /> : d.getDate()}</span>
     </div>)
   }
-  return <div className="card sl-today" data-tour="today">
+  return <div className="card sl-today">
     <div className="sl-today-eyebrow">{eyebrow}</div>
     <div className="sl-today-title">{title}</div>
     <div className="sl-today-meta">{meta}</div>

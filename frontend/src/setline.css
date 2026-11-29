@@ -15,27 +15,28 @@
 
 /* ------------------------------------------------------------- tokens -- */
 :root:not([data-theme="light"]) {
-  --bg:        #08090b;
-  --bg-el:     #0c0d10;
-  --surface:   #111317;
-  --surface-2: #191c21;
-  --surface-3: #23272e;
-  --surface-raised: #191c21;
-  --raised-line: rgba(255,255,255,.06);
+  /* Darker than the first pass: near-black page, cards one step up, panels one more. */
+  --bg:        #050607;
+  --bg-el:     #08090b;
+  --surface:   #0c0e11;
+  --surface-2: #14171b;
+  --surface-3: #1d2126;
+  --surface-raised: #14171b;
+  --raised-line: rgba(255,255,255,.05);
 
   --label:     #f3f4f6;
   --label-2:   #a0a7b2;
   --label-dim: #a0a7b2;
-  --label-3:   rgba(160,167,178,.55);
-  --label-4:   rgba(160,167,178,.28);
+  --label-3:   rgba(160,167,178,.5);
+  --label-4:   rgba(160,167,178,.22);
 
-  --sep:    rgba(255,255,255,.07);
-  --sep-op: rgba(255,255,255,.05);
-  --card-line: rgba(255,255,255,.05);
-  --press-fill: #191c21;
+  --sep:    rgba(255,255,255,.06);
+  --sep-op: rgba(255,255,255,.04);
+  --card-line: rgba(255,255,255,.045);
+  --press-fill: #14171b;
 
-  --r-card: 16px;
-  --r-xl:   24px;
+  --r-card: 14px;
+  --r-xl:   22px;
 }
 
 :root {
@@ -196,3 +197,101 @@ body.sl-focus-rest .focus-view .focus-skip { visibility: hidden; }
 /* The plate line is its own line, without a leading separator. */
 .focus-view .focus-badge.plate { flex-basis: 100%; }
 .focus-view .focus-badge.plate::before { content: none; }
+
+/* ======================================================= monochrome ==
+   Setline's own look: colour is the accent and nothing else. Icon tiles, tags and chips lose their
+   fills; status keeps a word or an icon, so nothing depends on colour alone. Dark theme only. */
+:root:not([data-theme="light"]) .lrow-i,
+:root:not([data-theme="light"]) .card-head-g {
+  background: transparent !important; color: var(--label-2) !important; box-shadow: inset 0 0 0 1px var(--sep);
+}
+:root:not([data-theme="light"]) .lrow-i .icn,
+:root:not([data-theme="light"]) .card-head-g .icn { color: inherit !important; }
+:root:not([data-theme="light"]) .tag,
+:root:not([data-theme="light"]) .chip:not(.on) {
+  background: transparent; color: var(--label-2); box-shadow: inset 0 0 0 1px var(--sep);
+}
+:root:not([data-theme="light"]) .tag.acc { background: transparent; color: var(--acc-ink); box-shadow: inset 0 0 0 1px var(--acc-line); }
+
+/* Type: one sans, tight headings, quiet small caps for labels. */
+.hdr h1 { font-size: 2rem; font-weight: 700; letter-spacing: -.035em; }
+.hdr .sub { color: var(--label-2); }
+.sl-today-eyebrow, .sl-rest-label {
+  text-transform: uppercase; letter-spacing: .08em; font-size: .6875rem; font-weight: 600; color: var(--label-2);
+}
+
+/* Cards: flat, a hairline instead of a fill step where they sit on the page. */
+:root:not([data-theme="light"]) .card { background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-line); }
+
+/* Tab bar: black, no line, the current tab in plain white with the accent on its icon only. */
+:root:not([data-theme="light"]) #tabbar { background: rgba(5,6,7,.96); border-top: 0; box-shadow: 0 -1px 0 var(--sep-op); }
+#tabbar button.on { color: var(--label); }
+#tabbar button.on .icn { color: var(--acc-ink); }
+#tabbar button.start .cir { width: 48px; height: 48px; }
+#tabbar button.start span { color: var(--label-2); font-weight: 500; }
+#tabbar button.start.on span { color: var(--label); }
+
+/* Buttons: the primary is the accent; everything else is a dark, borderless step. */
+.btn:not(.primary):not(.ghost) { background: var(--surface-2); box-shadow: none; }
+.btn.primary { font-weight: 650; letter-spacing: -.01em; }
+
+/* Steppers: the number carries the field; −/+ are small round keys. */
+:root:not([data-theme="light"]) .stp { background: transparent; box-shadow: inset 0 0 0 1px var(--sep); border-radius: 14px; }
+.stp button { border-radius: 50%; }
+.focus-view .focus-set .stp button { width: 44px; height: 44px; margin: 0 8px; background: var(--surface-2); }
+
+/* Focus: no coloured outline; the set in progress is marked by the progress line and the button. */
+:root:not([data-theme="light"]) .focus-card { background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-line); }
+.focus-view .focus-guidance { color: var(--label-2); font-weight: 500; }
+.focus-view .focus-tags .tag { font-size: var(--fs-caption); }
+.sl-tools button { background: transparent; box-shadow: inset 0 0 0 1px var(--sep); }
+.sl-rest { background: var(--surface-2); box-shadow: none; }
+.sl-rest .sl-skip { background: transparent; box-shadow: inset 0 0 0 1px var(--sep); }
+
+/* Today: the accent only on Start. */
+.sl-today { padding: 20px 18px 16px; }
+.sl-today-title { font-size: 1.75rem; font-weight: 700; letter-spacing: -.035em; }
+.sl-fit button { background: transparent; }
+.sl-fit button[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--label-3); color: var(--label); }
+.sl-week { border-top: 0; padding-top: 4px; }
+.sl-week .d.done .m { background: var(--label); color: var(--bg); }
+.sl-week .d.today .m { box-shadow: inset 0 0 0 1.5px var(--label); }
+.sl-timeline { background: transparent; box-shadow: inset 0 0 0 1px var(--sep); }
+
+/* Sheets: black, no grab tint. */
+:root:not([data-theme="light"]) .sheet { background: #08090b; }
+.sheet .grab { background: var(--label-4); }
+
+/* Exercise chips in a workout: partly done fills grey and keeps its number; done is solid white;
+   the current one gets a white ring. Status is in the fill, never in a hue alone. */
+:root:not([data-theme="light"]) .wchip::before { background-color: var(--surface-3); }
+:root:not([data-theme="light"]) .wchip.partial { --ring: var(--label-3); }
+:root:not([data-theme="light"]) .wchip.done::before { background-color: var(--label); }
+:root:not([data-theme="light"]) .wchip.done { color: var(--bg); }
+:root:not([data-theme="light"]) .wchip.cur { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--label); }
+:root:not([data-theme="light"]) .wchip.partial.cur { --ring: var(--label-3); }
+
+/* Progress bars and done marks elsewhere (challenges, goals): the label colour, not green. */
+:root:not([data-theme="light"]) .pbar i { background: var(--label-2); }
+:root:not([data-theme="light"]) .ch-row.done .pbar i,
+:root:not([data-theme="light"]) .ch-mini .done i { background: var(--label); }
+:root:not([data-theme="light"]) .ch-row.done .ch-n { color: var(--label); }
+:root:not([data-theme="light"]) .challenges.gold { background: var(--surface); }
+
+/* Focus: the muscle and equipment tags and "Last time · date" repeat what the Video sheet and the
+   Last time line under the numbers already say. */
+.focus-view .focus-tags .tag:not(.acc) { display: none; }
+.focus-view .focus-last { display: none; }
+:root:not([data-theme="light"]) .challenges .ch-ic { background: transparent !important; color: var(--label-2) !important; box-shadow: inset 0 0 0 1px var(--sep); }
+:root:not([data-theme="light"]) .challenges .ch-row.done .ch-ic { color: var(--label) !important; }
+
+/* Home: openGym's first card under Setline's Today card (Home.jsx). What Today already says is
+   hidden here; the card itself only shows for a rotation (its session chips) or a split day. */
+.sl-legacy:not(.sl-rot):not(.sl-split) { display: none; }
+.sl-legacy .today-row:not(.today-split),
+.sl-legacy .wkleft { display: none; }
+/* Its picker button sits in a wrapper with an inline display, hence the !important. */
+.sl-legacy > div:has(> .btn.ghost) { display: none !important; }
+.sl-legacy.sl-rot { padding: 12px 14px; }
+/* The rotation's lit chip says "Up next" in words; the accent stays on Start. */
+:root:not([data-theme="light"]) .sl-legacy .chip.on { background: var(--surface-2); color: var(--label); box-shadow: inset 0 0 0 1px var(--label-3); }
