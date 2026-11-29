@@ -8,6 +8,8 @@ openGym's code stays as close to upstream as possible. The Setline changes live 
 
 - `scripts/setline/rebrand.sh`: sets the bundle IDs, App Group and app name at build time.
 - `.github/workflows/setline-ipa.yml`: builds `Setline-unsigned.ipa` on a macOS runner.
+- `frontend/src/setline.css`: the Setline skin (dark, minimal, spring animations), loaded after
+  `index.css` in `frontend/src/main.jsx`. It only overrides styles; reduced motion turns it off.
 - `SETLINE.md`: this file.
 
 ## 1. Check your certificate first

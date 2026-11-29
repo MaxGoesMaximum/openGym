@@ -1,0 +1,214 @@
+/* ============================================================================
+   Setline: dark, minimal skin with motion, layered over openGym's design system
+   ----------------------------------------------------------------------------
+   Loaded after index.css (main.jsx). Only overrides; nothing upstream is edited, so
+   openGym updates merge cleanly. Dark theme only: the light theme stays openGym's.
+
+   Principles
+   1. OLED black, neutral surfaces a few points apart, hairlines instead of fills.
+   2. One accent (the user's accent setting), spent on the action and the progress.
+   3. Motion that confirms an action: a spring on what you touch, a short reward when a set
+      or a PR lands, a calm fade everywhere else. Nothing loops except the live workout
+      button's breathing.
+   4. Reduced motion: index.css already turns every animation and transition off under
+      prefers-reduced-motion. Everything here inherits that.
+   ========================================================================== */
+
+/* ------------------------------------------------------------- tokens -- */
+:root:not([data-theme="light"]) {
+  --bg:        #000000;
+  --bg-el:     #070708;
+  --surface:   #0f0f11;
+  --surface-2: #19191c;
+  --surface-3: #242428;
+  --surface-raised: #17171a;
+  --raised-line: rgba(255,255,255,.07);
+
+  --sep:    rgba(255,255,255,.08);
+  --sep-op: rgba(255,255,255,.06);
+  --card-line: rgba(255,255,255,.055);
+
+  --label-2:   rgba(235,235,245,.58);
+  --label-dim: rgba(235,235,245,.55);
+
+  --r-card: 18px;
+  --r-xl:   26px;
+}
+
+:root {
+  /* Springs. linear() is an approximation of a damped spring (Safari 17.2+, Chrome 113+);
+     older engines fall back to the cubic-bezier in --ease. */
+  --spring:       cubic-bezier(.34,1.36,.64,1);
+  --spring-soft:  cubic-bezier(.22,1.12,.36,1);
+  --ease-out:     cubic-bezier(.16,1,.3,1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%,
+                     1.067, 1.099 24.3%, 1.108 26%, 1.103 28%, 1.073 32.3%, 1.019 39.5%,
+                     .999 44.6%, .991 50.3%, .997 61.6%, 1.001 75.6%, 1);
+    --spring-soft: linear(0, .02 1.4%, .09 3.2%, .356 8.4%, .677 14.6%, .869 20%, .986 25.6%,
+                       1.034 30.4%, 1.044 34.4%, 1.034 39.6%, 1.008 49.4%, .999 60.6%, 1);
+  }
+}
+
+/* -------------------------------------------------------------- base -- */
+:root:not([data-theme="light"]) .card {
+  box-shadow: inset 0 0 0 1px var(--card-line);
+}
+.hdr h1 {
+  font-weight: 800;
+  letter-spacing: -.034em;
+}
+/* Numbers that are read at a distance (weight, reps, the timer) get the heaviest cut. */
+.setrow .stp .num, .card .big { font-weight: 700; letter-spacing: -.03em; }
+
+/* --------------------------------------------------------- page entry -- */
+@keyframes sl-page-in {
+  from { opacity: 0; transform: translateY(10px) scale(.992); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+#app > .page.vfade { animation: sl-page-in 420ms var(--ease-out) both; }
+
+/* Cards on a freshly shown page arrive one after another (App.jsx: .page > .page-in > view).
+   Only top-level cards of the view; the first eight are staggered. */
+@keyframes sl-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card) { animation: sl-rise 520ms var(--ease-out) both; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(1) { animation-delay: 20ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(2) { animation-delay: 60ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(3) { animation-delay: 100ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(4) { animation-delay: 140ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(5) { animation-delay: 180ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(6) { animation-delay: 220ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(7) { animation-delay: 260ms; }
+#app > .page.vfade :is(.page-in > .card, .page-in > * > .card):nth-child(n+8) { animation-delay: 300ms; }
+
+/* ------------------------------------------------------------- presses -- */
+.btn, .chip, .chk, .ck, .card.tappable, #tabbar button.start .cir {
+  transition-timing-function: var(--spring);
+  transition-duration: 260ms;
+}
+.btn:active, .chip:active { transform: scale(.955); transition-duration: 90ms; }
+.card.tappable:active { transform: scale(.975); transition-duration: 90ms; }
+
+/* ---------------------------------------------------------- set ticked -- */
+/* The tick: the disc pops with a spring, a ring ripples out, the checkmark draws itself. */
+@keyframes sl-tick-pop {
+  0%   { transform: scale(.6); }
+  55%  { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+@keyframes sl-ripple {
+  from { opacity: .55; transform: scale(1); }
+  to   { opacity: 0;   transform: scale(2.1); }
+}
+@keyframes sl-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+.chk.on { animation: sl-tick-pop 420ms var(--spring) both; }
+.chk.on::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--acc);
+  animation: sl-ripple 600ms var(--ease-out) both;
+  pointer-events: none;
+}
+.chk.on .icn path {
+  stroke-dasharray: 24;
+  animation: sl-draw 320ms 90ms var(--ease-out) both;
+}
+
+/* The whole row: a soft accent wash sweeps across, then settles to the done state. */
+@keyframes sl-sweep {
+  0%   { background-position: 110% 0; opacity: 1; }
+  70%  { background-position: -10% 0; opacity: 1; }
+  100% { background-position: -10% 0; opacity: 0; }
+}
+.setrow.done::after {
+  content: ''; position: absolute; inset: 0 -8px; border-radius: 12px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, var(--acc-soft) 45%, transparent 90%) no-repeat;
+  background-size: 220% 100%;
+  animation: sl-sweep 700ms var(--ease-out) both;
+}
+.setrow.done .n { animation: sl-tick-pop 420ms var(--spring) both; }
+
+/* ---------------------------------------------------------------- PRs -- */
+@keyframes sl-pr-in {
+  0%   { opacity: 0; transform: translateY(6px) scale(.8); }
+  60%  { opacity: 1; transform: translateY(-1px) scale(1.06); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sl-shine { from { background-position: -120% 0; } to { background-position: 220% 0; } }
+.pr {
+  position: relative; overflow: hidden;
+  animation: sl-pr-in 520ms var(--spring) both;
+}
+.pr::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%) no-repeat;
+  background-size: 60% 100%;
+  animation: sl-shine 1100ms 300ms var(--ease-out) both;
+}
+
+/* --------------------------------------------------------- progress bars -- */
+@keyframes sl-grow { from { transform: scaleX(0); } }
+.prog-bar span { transform-origin: left center; animation: sl-grow 900ms var(--ease-out) both; }
+[dir="rtl"] .prog-bar span { transform-origin: right center; }
+
+/* --------------------------------------------------------------- sheets -- */
+@keyframes sl-sheet-up {
+  from { transform: translateY(100%); }
+  to   { transform: none; }
+}
+@keyframes sl-fade { from { opacity: 0; } }
+.sheet { animation: sl-sheet-up 520ms var(--spring-soft); }
+.mback {
+  background: rgba(0,0,0,.55);
+  -webkit-backdrop-filter: blur(6px) saturate(120%); backdrop-filter: blur(6px) saturate(120%);
+  animation: sl-fade 260ms var(--ease-out) both;
+}
+:root:not([data-theme="light"]) .sheet {
+  background: var(--bg-el);
+  box-shadow: 0 -1px 0 var(--raised-line), 0 -24px 60px -30px rgba(0,0,0,.9);
+}
+.sheet .grab { background: rgba(255,255,255,.22); width: 40px; }
+
+/* --------------------------------------------------------------- tab bar -- */
+:root:not([data-theme="light"]) #tabbar {
+  background: color-mix(in srgb, #000 82%, transparent);
+  border-top-color: rgba(255,255,255,.05);
+}
+@keyframes sl-tab-bounce {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(.86); }
+  70%  { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+#tabbar button.on .tab-ic { animation: sl-tab-bounce 460ms var(--spring) both; }
+#tabbar button:not(.start) { position: relative; }
+#tabbar button.on:not(.start)::before {
+  content: ''; position: absolute; top: -7px; left: 50%; width: 18px; height: 2px;
+  margin-left: -9px; border-radius: 2px; background: var(--acc);
+  animation: sl-fade 300ms var(--ease-out) both;
+}
+
+/* The start button breathes while a workout is running (it shows the time then). */
+@keyframes sl-breathe {
+  0%, 100% { box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--acc) 55%, transparent), 0 0 0 0 color-mix(in srgb, var(--acc) 0%, transparent); }
+  50%      { box-shadow: 0 6px 22px -2px color-mix(in srgb, var(--acc) 70%, transparent), 0 0 0 6px color-mix(in srgb, var(--acc) 14%, transparent); }
+}
+#tabbar button.start:has(.tab-time) .cir { animation: sl-breathe 2.4s ease-in-out infinite; }
+
+/* ----------------------------------------------------------------- toast -- */
+#toast {
+  transition: opacity 220ms var(--ease-out), transform 480ms var(--spring);
+}
+:root:not([data-theme="light"]) #toast {
+  background: color-mix(in srgb, #1c1c1f 90%, transparent);
+  box-shadow: inset 0 0 0 1px var(--raised-line), 0 14px 40px -10px rgba(0,0,0,.8);
+}
+
+/* ------------------------------------------------------------ list rows -- */
+:root:not([data-theme="light"]) .item:not(.tap-host):active,
+:root:not([data-theme="light"]) .lrow.tap:active { background: var(--surface-2); }
