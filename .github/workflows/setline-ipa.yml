@@ -1,0 +1,135 @@
+# Setline: build an unsigned IPA of the rebranded iPhone app, for signing on the phone with Feather.
+#
+# Run it from the Actions tab (Run workflow). The bundle id must match the App ID your
+# provisioning profile was made for, or HealthKit / App Groups / the watch app will not work after
+# signing. Leave "Change bundle ID" OFF in Feather: the watch app and widgets are tied to these ids.
+#
+# Output: Setline-unsigned.ipa as a workflow artifact and, if "release" is on, as a GitHub release
+# asset whose URL can be pasted straight into Feather (Import from URL).
+#
+# The 180 px exercise media stay inside the app (allowed for a non-commercial fork, NOTICE.md).
+# Nothing larger is ever added here.
+name: Setline IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: 'Bundle ID (match your provisioning profile), e.g. nl.example.setline'
+        required: true
+        type: string
+      app_name:
+        description: 'Name on the home screen'
+        default: 'Setline'
+        type: string
+      app_group:
+        description: 'App Group id (empty = group.<bundle id>)'
+        default: ''
+        type: string
+      widgets:
+        description: 'Include widgets + Live Activity extension'
+        default: true
+        type: boolean
+      watch:
+        description: 'Include the Apple Watch app'
+        default: true
+        type: boolean
+      strip_nfc:
+        description: 'Drop the NFC entitlement (gym check-in tags)'
+        default: true
+        type: boolean
+      release:
+        description: 'Publish as a GitHub release (direct download link for Feather)'
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: setline-ipa
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      BUNDLE_ID: ${{ inputs.bundle_id }}
+      APP_NAME: ${{ inputs.app_name }}
+      APP_GROUP: ${{ inputs.app_group }}
+      STRIP_NFC: ${{ inputs.strip_nfc && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Rebrand (bundle ids, App Group, name)
+        run: |
+          if [ -z "$APP_GROUP" ]; then unset APP_GROUP; fi
+          bash scripts/setline/rebrand.sh
+
+      - run: npm ci
+        working-directory: frontend
+
+      - name: Phone build (pod install retried)
+        run: for i in 1 2 3; do npm run build:mobile && break; [ "$i" = 3 ] && exit 1; echo "::warning::build:mobile failed, retry $i"; sleep 30; done
+        working-directory: frontend
+
+      - name: Add the Apple Watch app
+        if: inputs.watch
+        run: ruby ios/ci/add-watch-app.rb
+        working-directory: frontend
+
+      - name: Add widgets and Live Activity
+        if: inputs.widgets
+        run: ruby ios/ci/add-widgets.rb
+        working-directory: frontend
+
+      - name: Archive, unsigned
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive \
+            | tee build/archive.log | grep -E "error:|BUILD|ARCHIVE" || true
+          test -d build/App.xcarchive/Products/Applications/App.app || { tail -100 build/archive.log; exit 1; }
+          rm -rf build/Payload && mkdir -p build/Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && echo "$GITHUB_SHA" > ci-commit.txt && zip -qry Setline-unsigned.ipa Payload ci-commit.txt
+          ls -la Setline-unsigned.ipa
+
+      - name: What is inside (bundle ids and entitlements)
+        working-directory: frontend/ios/App/build
+        run: |
+          for app in Payload/App.app Payload/App.app/PlugIns/*.appex Payload/App.app/Watch/*.app Payload/App.app/Watch/*.app/PlugIns/*.appex; do
+            [ -d "$app" ] || continue
+            echo "== $app: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          done | tee contents.txt
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: setline-unsigned-ipa
+          path: |
+            frontend/ios/App/build/Setline-unsigned.ipa
+            frontend/ios/App/build/contents.txt
+            frontend/ios/App/build/archive.log
+          retention-days: 30
+
+      - name: Publish release
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./frontend/package.json').version")
+          TAG="setline-${VERSION}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" frontend/ios/App/build/Setline-unsigned.ipa \
+            --title "Setline ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Unsigned IPA for Feather. Bundle ID: ${BUNDLE_ID}. Based on openGym ${VERSION} (${GITHUB_SHA::7}). Source: AGPL-3.0, this repository." \
+            --prerelease
+          echo "Download URL: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Setline-unsigned.ipa" | tee -a "$GITHUB_STEP_SUMMARY"
