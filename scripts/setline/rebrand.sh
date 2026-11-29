@@ -34,7 +34,9 @@ cd "$FRONT"
 
 # Files that carry the identifiers. Source, plists, entitlements, the Xcode project, the CI
 # Ruby scripts that add the watch app / widgets / asset downloader, and the Capacitor config.
-mapfile -t FILES < <(grep -rlE 'ch\.opengym\.app|ch\.duartesantos\.opengym' \
+# (A while-read loop, not mapfile: macOS runners ship bash 3.2.)
+FILES=()
+while IFS= read -r f; do FILES+=("$f"); done < <(grep -rlE 'ch\.opengym\.app|ch\.duartesantos\.opengym' \
   capacitor.config.json ios/App ios/ci \
   --include='*.swift' --include='*.plist' --include='*.entitlements' --include='*.pbxproj' \
   --include='*.rb' --include='*.json' 2>/dev/null | grep -v '/Pods/' || true)
