@@ -112,6 +112,7 @@ import { useAutoMore } from './lib/use-auto-more.js'
 import { isFav, toggleFav, sortFavouritesFirst, sortYoursFirst } from './lib/favourites.js'
 import { buildSessionEntries, buildPlannedEntry, buildSessionEntry, plannedConfigOf } from './lib/session-start.js'
 import { finishCompare, finishCardio } from './lib/finish-compare.js'
+import { nextCard } from './lib/setline-next.js'
 import { workoutFit, fitFileName } from './lib/fit-export.js'
 import { joinSessionNoProg } from './lib/session-noprog.js'
 import { buildCombinedEntries, deriveSessionName } from './lib/session-merge.js'
@@ -4620,6 +4621,27 @@ export function holdsLine(sets, unit) {
   return groups.map(([k, list]) => isoRun((k ? t(k) + ' ' : '') + one(list))).join('  ·  ')
 }
 const TREND = { 1: ['arrowUp', 'var(--green)'], 0: ['minus', 'var(--text-2)'], [-1]: ['arrowDown', 'var(--orange)'] }
+// Setline: one concrete next step for a priority lift (lib/setline-next.js), with the reason.
+function SetlineNextCard({ st, w, prio }) {
+  // Read with this session in the history, as the next Start will.
+  const card = useMemo(() => {
+    const withW = st.workouts.some(x => x.id === w.id) ? st : { ...st, workouts: [...st.workouts, w] }
+    try { return nextCard(withW, w, prio) } catch { return null }
+  }, [w.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!card) return null
+  const ex = EXIDX[card.id]
+  const name = ex ? exerciseNameFor(ex) : card.id
+  const unit = exUnitOf(st, card.id)
+  const kg = v => fmtNum(shownWeight(st, card.id, v)) + ' ' + unit
+  return <div className="sl-next" role="group" aria-label={t('Next time')}>
+    <div className="sl-next-l">{t('Next time')} · <span className={exerciseNameClass(ex)}>{name}</span></div>
+    {card.enough ? <>
+      <div className="sl-next-v">{card.w > 0 ? `${kg(card.w)} × ${card.r}` : tn('{0} rep', '{0} reps', card.r)}</div>
+      <div className="sl-next-why">{card.today.w > 0 ? t('You got {0} reps at {1} today', card.today.r, kg(card.today.w)) : t('You got {0} reps today', card.today.r)}{card.kind === 'deload' ? ' · ' + t('lighter, to build back up') : ''}</div>
+    </> : <div className="sl-next-why">{t('Not enough comparable history yet. Log it once more and Setline will suggest a next step.')}</div>}
+  </div>
+}
+
 function LastAndNext({ st, w }) {
   const rows = finishCompare(st, w)
   if (!rows.length) return null
@@ -4685,7 +4707,7 @@ function KeepInRoutine({ additions }) {
   </div>
 }
 
-function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
+function FinishSummary({ w, prs, e1prs = [], additions = [], prio = [], close }) {
   const st = useStore(s => s.S)
   return <div style={{ textAlign: 'center', padding: '8px 0' }}>
     {/* Sticky, so the summary can be left from the top however far it has been scrolled. */}
@@ -4704,6 +4726,7 @@ function FinishSummary({ w, prs, e1prs = [], additions = [], close }) {
       {e1prs.map(p => <div key={p.id} className="small accent row" style={{ gap: 6, alignItems: 'flex-start' }}><Icon name="chartLine" style={{ fontSize: 'var(--fs-footnote)', marginTop: 2, flex: 'none' }} /><span>{t('Best estimated 1RM:')} <span className={exerciseNameClass(EXIDX[p.id])}>{EXIDX[p.id] ? exerciseNameFor(EXIDX[p.id]) : p.id}</span> · {fmtNum(p.est)} {st.unit}</span></div>)}
     </div>}
     <CircuitResults w={w} />
+    <SetlineNextCard st={st} w={w} prio={prio} />
     {/* Done is one tap away right under the numbers: the body map, what's next and the photo
         corner sit below it for whoever wants them, nobody has to scroll to leave (Discord). */}
     <div className="fin-actions">
@@ -4791,6 +4814,8 @@ function doFinishWorkout({ end: endAt, auto } = {}) {
   if (autoEnd) { w.autoEnded = auto === 'left' ? 'left' : 'idle'; saveReopen(reopenRecord(st, A, w, { reason: w.autoEnded })) }
   // Read before the session is gone: the summary offers these to their routines (#592).
   const additions = past ? [] : routineAdditions(A, st.routines)
+  // Setline: the session's priority exercises (lib/session-fit.js), for the Next time card.
+  const prioIds = (A?.entries || []).filter(e => e.prio === true).map(e => e.id)
   let shown = w
   update(s => {
     if (past) {
@@ -4825,7 +4850,7 @@ function doFinishWorkout({ end: endAt, auto } = {}) {
   // into s.active, which is gone. What it held is not logged, like any set left unchecked.
   useUI.getState().stopWork()
   beep(snd(), 880, 0.15); beep(snd(), 1100, 0.15, 0.18); beep(snd(), 1320, 0.3, 0.36)
-  ui().openSheet(close => <FinishSummary w={shown} prs={prs} e1prs={e1prs} additions={additions} close={close} />, { kind: 'center', locked: true, wide: true })
+  ui().openSheet(close => <FinishSummary w={shown} prs={prs} e1prs={e1prs} additions={additions} prio={prioIds} close={close} />, { kind: 'center', locked: true, wide: true })
 }
 
 /**

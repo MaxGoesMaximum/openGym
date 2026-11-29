@@ -32,6 +32,8 @@ import { DEFAULT_TEMPLATE_ID } from '../lib/structuralBalanceTemplates.js'
 
 import { WC_DEFAULT } from '../lib/workout-controls.js'
 import { sanitizeAccent, NEW_ACCENT } from '../lib/accent.js'
+// Setline's suggested accent for a new profile (freshState).
+export const SETLINE_ACCENT = '#81e6c4'
 import { registerExerciseAliases } from '../lib/exercise-aliases.js'
 
 const KEY = 'gym_state_v1'
@@ -354,6 +356,12 @@ export function freshState() {
   s.streakRuleAsk = true
   // The brand's green (1.4.5). DEF stays on the old green, so only a copy made here gets this.
   s.accent = NEW_ACCENT
+  // Setline (SETLINE.md): a new profile starts on muted mint and the Focus layout. Both are only
+  // suggestions for a profile made here: a saved or synced profile keeps the accent and the
+  // layout it chose, and both stay in Settings.
+  s.accent = 'custom'
+  s.accentCustom = SETLINE_ACCENT
+  s.workoutView = 'focus'
   return s
 }
 

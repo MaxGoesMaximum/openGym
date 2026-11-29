@@ -1,6 +1,6 @@
 import { TempoTag, tempoGuideSheet } from '../components/Tempo.jsx'
 import { tempoOf, guideReps } from '../lib/tempo.js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { exOr } from '../lib/exercises.js'
@@ -35,6 +35,11 @@ import { youtubeSearchUrl } from '../lib/youtube.js'
 import { openExternal } from '../components/CustomMedia.jsx'
 import { isOn } from '../lib/modules.js'
 import CardioEffortChip from '../components/CardioEffortChip.jsx'
+import { adjustRestSheet } from '../components/RestTimer.jsx'
+import { restNextLine } from '../lib/rest-next.js'
+import { setlineLastLine } from '../lib/setline-last.js'
+
+const clockOf = sec => Math.floor(Math.max(0, sec) / 60) + ':' + String(Math.max(0, sec) % 60).padStart(2, '0')
 
 const firstIncomplete = entry => {
   const index = entry.sets.findIndex(set => !set.done)
@@ -125,7 +130,7 @@ function PlateBadge({ S, entry, set }) {
 export default function FocusView({
   entryIdx, unit, onToggle, onToggleSide, onField, onMutateSet, onStartTimed,
   onAddSet, onAddWarmup, onRemoveSetAt, onProgressionSettings, onSwap, onRemoveExercise,
-  onNoProg, busy, onSelectEntry, onAdvanceUnit, onPairPrev, onPairNext, onUnpair, pointerEpoch,
+  onNoProg, busy, onSelectEntry, onAdvanceUnit, onPairPrev, onPairNext, onUnpair, pointerEpoch, onBusy,
 }) {
   // In the exercise's own weight unit when it has one (#657); the parent stores every change back.
   const live = useStore(state => state.S)
@@ -189,6 +194,34 @@ export default function FocusView({
   const drops = dropsOf(set).length ? dropsOf(set) : Array.isArray(set.drops) ? set.drops : []
   const bursts = clustersOf(set).length ? clustersOf(set) : Array.isArray(set.clusters) ? set.clusters : []
 
+  // Setline: the rest runs in the slot where Log set was, so the thumb stays where it is. A rest
+  // that ran out (Ready) gives the slot back to the next set.
+  const timer = useUI(s => s.timer)
+  const resting = !!timer && !timer.ready && (timer.forIdx == null || timer.forIdx < live.active.entries.length)
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    document.body.classList.toggle('sl-focus-rest', resting)
+    return () => document.body.classList.remove('sl-focus-rest')
+  }, [resting])
+  // "Next: 77.5 kg × 8": the exercise's name only when the next set is another exercise's.
+  const restFull = resting ? restNextLine(live, timer.forIdx) : ''
+  const ownName = exerciseNameText(ex)
+  const restLine = restFull.startsWith(ownName + ', ') ? restFull.slice(ownName.length + 2) : restFull
+  // The tick springs back once on Log set; the class comes off again so a later log replays it.
+  const [ticked, setTicked] = useState(0)
+  const tickTimer = useRef(null)
+  useEffect(() => () => clearTimeout(tickTimer.current), [])
+  // A record shows once, briefly, by the set it happened on (Workout.jsx cheerRecord).
+  const record = useUI(s => s.slRecord)
+  const [recordShown, setRecordShown] = useState(null)
+  useEffect(() => {
+    if (!record || record.idx !== entryIdx) return
+    setRecordShown(record)
+    const id = setTimeout(() => setRecordShown(null), 3200)
+    return () => clearTimeout(id)
+  }, [record?.at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lastLine = setlineLastLine(S, entry, setIdx, last, mode)
+
   const sideFields = side => {
     const sideSet = set.sides[side]
     const change = (field, value) => onMutateSet(setIdx, row => setSideField(row, side, field, value))
@@ -237,6 +270,11 @@ export default function FocusView({
   }
 
   const complete = () => {
+    if (!set.done) {
+      setTicked(n => n + 1)
+      clearTimeout(tickTimer.current)
+      tickTimer.current = setTimeout(() => setTicked(0), 220)
+    }
     if (!isSideSet(set)) return onToggle(setIdx, onProgress)
     const sides = set.done ? ['L', 'R'] : ['L', 'R'].filter(side => !set.sides[side].done)
     sides.forEach((side, index) => onToggleSide(setIdx, side, index === sides.length - 1 ? onProgress : undefined))
@@ -316,12 +354,22 @@ export default function FocusView({
         </div>
       </div>}
       <header className="focus-card-header">
-        <h2 className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</h2>
+        <h2 key={entry.id} className={'sl-swap ' + exerciseNameClass(ex)}>{exerciseNameFor(ex)}</h2>
         <button className="iconbtn" aria-label={t('Details')} onClick={() => exerciseDetailSheet(ex)}><Icon name="info" /></button>
         {isWarmupRow(set) && <Glyph icon="flame" emoji="🔥" className="focus-warmup" label={t('Warm-up')} />}
         {isFailureSet(set) && <span className="focus-failure" role="img" aria-label={t('Taken to failure')}>{t('F')}</span>}
         <button className="iconbtn" aria-label={t('More')} onClick={openExerciseMenu}><Icon name="more" /></button>
       </header>
+      {/* Setline: what you reach for mid-session, one tap each. */}
+      <div className="sl-tools">
+        <button type="button" onClick={() => exerciseDetailSheet(ex)}><Icon name="play" />{t('Video')}</button>
+        <button type="button" onClick={() => exerciseHistorySheet(entry.id)}><Icon name="history" />{t('History')}</button>
+        {onProgressionSettings && <button type="button" onClick={onProgressionSettings}><Icon name="slider" />{t('Settings')}</button>}
+        {onBusy && <button type="button" onClick={onBusy} disabled={busy} aria-label={t('Equipment busy')}><Icon name="hourglass" />{t('Busy')}</button>}
+      </div>
+      <div className="sl-progress" aria-label={t('Set {0} of {1}', setIdx + 1, entry.sets.length)} role="img">
+        {entry.sets.map((row, index) => <span key={index} className={row.done ? 'done' : index === setIdx ? 'now' : ''} />)}
+      </div>
 
       <div className="focus-context">
         <div className="focus-tags">
@@ -344,7 +392,7 @@ export default function FocusView({
       </Prescription>
       {locked && <p className="focus-lock-note" role="status">{t('Complete set {0} to edit this one.', firstOpenSet + 1)}</p>}
 
-      <div data-testid="focus-set" data-tour="set" className={'focus-set' + (set.done ? ' complete' : '') + (locked ? ' locked' : '')}>
+      <div key={entry.id + ':' + entryIdx} data-testid="focus-set" data-tour="set" className={'focus-set sl-swap' + (set.done ? ' complete' : '') + (locked ? ' locked' : '')}>
         {isSideSet(set) ? <div className="focus-sides">{sideFields('L')}{sideFields('R')}</div> : <>
           {mode === 'cardio' ? <>
             <Stepper label={t('Duration (min)')} ariaLabel="duration" value={set.min || 0} step={1} decimal={false} disabled={readOnly}
@@ -402,7 +450,18 @@ export default function FocusView({
             onOpen={() => effortPickerSheet('rpe', set.rpe ?? null, value => onField(setIdx, 'rpe', value), { cardio: true })} />
         </div>}
       </div>
-      <Button variant="primary" icon="check" data-tour="tick" aria-label={t('Complete set')} onClick={complete}>{set.done ? t('Completed') : t('Complete')}</Button>
+      {lastLine && <div className="sl-last">{lastLine}</div>}
+      {recordShown && <div className="sl-pr-row"><span className="sl-pr" role="status"><Icon name="trophy" />{t('New record on set {0}', recordShown.i + 1)}</span></div>}
+      <div className="sl-slot">
+        {resting ? <div className="sl-rest" role="timer" aria-live="off" aria-label={t('Rest')}>
+          <button type="button" className="sl-rest-clock" aria-label={t('Rest left: {0}. Tap to change.', clockOf(timer.left))} onClick={adjustRestSheet}>{clockOf(timer.left)}</button>
+          <button type="button" className="sl-skip" onClick={() => useUI.getState().skipRest()}>{t('Skip rest')}</button>
+          <div className="sl-rest-label">{timer.kind === 'switch' ? t('Switch sides') : timer.paused ? t('Rest paused') : t('Rest')}</div>
+          {restLine && <div className="sl-rest-next">{t('Next')}: <b>{restLine}</b></div>}
+          <div className="sl-rest-bar" aria-hidden="true"><span style={{ transform: `scaleX(${timer.total > 0 ? Math.max(0, Math.min(1, timer.left / timer.total)) : 0})` }} /></div>
+        </div>
+          : <Button variant="primary" icon="check" data-tour="tick" className={'sl-log' + (ticked ? ' ticked' : '')} aria-label={t('Complete set')} onClick={complete}>{set.done ? t('Logged') : t('Log set')}</Button>}
+      </div>
       <div className="focus-secondary">
         <button className="focus-skip" aria-label={t('Skip set')} disabled={setIdx >= entry.sets.length - 1} onClick={() => selectSet(setIdx + 1)}>
           <Icon name="play" />{t('Skip')}

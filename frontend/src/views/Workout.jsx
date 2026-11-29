@@ -94,6 +94,8 @@ import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
 import { usesBands, setBandsOf, toggleSetBand } from '../lib/bands.js'
 import { BandChips } from '../components/Bands.jsx'
 import { isoDir } from '../lib/bidi.js'
+import { moveUnitToEnd, canDoLater } from '../lib/equipment-busy.js'
+import { applyPendingFit, sessionFitSheet, minutesLeft } from '../components/SessionFit.jsx'
 
 // How long after a key starts a hold the same key is not yet its "Done" (#133). A USB button
 // that bounces, or a double press, sends two presses a moment apart: the first starts the hold,
@@ -188,7 +190,7 @@ function LadderNext ({ entry, next }) {
   </div>
 }
 
-function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
+function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onBusy, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
   // The block reads the state as its exercise sees it (lib/ex-unit.js): in the exercise's own
   // weight unit when it has one (#657), so its rows, steppers, plates, owned weights, "last time"
   // and records all speak that unit. Every change goes through inEntryUnit or the parent's
@@ -603,6 +605,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       { items: [
         { icon: 'note', label: entry.note ? t('Edit note') : t('Add note'), sub: entry.note || undefined, onClick: () => exerciseNoteSheet(entryIdx) },
         onSwap && { icon: 'swap', label: t('Swap exercise'), onClick: onSwap, disabled: busy },
+        onBusy && { icon: 'hourglass', label: t('Equipment busy'), sub: t('Do it later, or swap'), onClick: onBusy },
         // The slot's planned backups (#649), one tap each: the machine is taken, the plan says what next.
         ...(onSwapBackup ? backups.map(b => ({ icon: 'swap', label: t('Swap to {0}', exerciseNameText(b)), sub: entry.target?.subCfg?.[b.id] ? t('Planned backup, with its own plan') : t('Planned backup, same sets and reps'), onClick: () => onSwapBackup(b.id), disabled: busy })) : []),
         { icon: 'sunrise', label: t('Add warm-up set'), onClick: onAddWarmup },
@@ -1366,6 +1369,11 @@ function ActiveWorkout() {
   const exRefs = useRef(new Map())
   const setRefs = useRef(new Map())
   const focusPointerEpoch = useRef(0)
+  // Setline: a time chosen on Today before Start fits this session once it exists, and any change
+  // of fit (here or on Today) moves the entries under the Focus pointers, which then start over.
+  useEffect(() => { if (!editing) applyPendingFit() }, [A.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fitSeen = useRef(A.fit?.at ?? null)
+  if ((A.fit?.at ?? null) !== fitSeen.current) { fitSeen.current = A.fit?.at ?? null; focusPointerEpoch.current++ }
   const bindExRef = (entry, el) => {
     if (el) exRefs.current.set(entry, el)
     else {
@@ -1771,8 +1779,46 @@ function ActiveWorkout() {
     if (coachOk) swapActiveWorkoutExercise(idx, { askCoach: () => workoutCoachSheet(idx, 'busy') })
     else swapActiveWorkoutExercise(idx)
   }
+  // Setline: "Equipment busy" (lib/equipment-busy.js). Later moves the exercise (its superset
+  // with it) behind everything else in this session; Swap offers the planned backups first, then
+  // the picker on the same muscle and this gym's equipment. Both through the paths every other
+  // move and swap uses, so logged sets, supersets, the rest and the marker are handled the same.
+  const doLater = idx => {
+    const ui = useUI.getState()
+    const active = useStore.getState().S.active
+    if (ui.work || !canDoLater(active, idx)) return
+    ui.stopWork()
+    focusPointerEpoch.current++
+    update(s => {
+      const moved = moveUnitToEnd(s.active, idx)
+      if (!moved) return
+      lastCur.current = s.active.cur
+      progressHighWater.current = moved.indices.map(index => progressHighWater.current[index])
+      const rest = useUI.getState().timer
+      if (rest && rest.forIdx != null) {
+        const forIdx = moved.indices.indexOf(rest.forIdx)
+        if (forIdx >= 0) useUI.setState({ timer: { ...rest, forIdx } })
+      }
+    }, true)
+    useUI.getState().toast(t('Moved to the end of this session'))
+  }
+  const busySheet = idx => {
+    const entry = A.entries[idx]
+    if (!entry) return
+    const backups = (entry.target?.subs || []).map(id => EXIDX[id]).filter(b => b && b.id !== entry.id)
+    menuSheet({
+      title: t('Equipment busy'),
+      subtitle: exerciseNameText(EXIDX[entry.id] || { n: entry.n || entry.id }),
+      items: [
+        { icon: 'skipForward', label: t('Do it later'), sub: canDoLater(A, idx) ? t('Move it to the end of this session') : t('It is already the last exercise'), disabled: working || !canDoLater(A, idx), onClick: () => doLater(idx) },
+        ...backups.map(b => ({ icon: 'swap', label: t('Swap to {0}', exerciseNameText(b)), sub: t('Your planned alternative'), disabled: working, onClick: () => { if (focusMode) focusPointerEpoch.current++; swapActiveWorkoutToBackup(idx, b.id) } })),
+        { icon: 'swap', label: backups.length ? t('Swap to something else') : t('Swap'), sub: t('Same muscle, equipment this gym has'), disabled: working, onClick: () => swapExercise(idx) },
+      ],
+    })
+  }
   const blockProps = idx => ({
     editing,
+    onBusy: editing ? null : () => busySheet(idx),
     onSwap: () => swapExercise(idx),
     onSwapBackup: id => {
       if (focusMode) focusPointerEpoch.current++
@@ -2214,14 +2260,17 @@ function ActiveWorkout() {
   const cheerRecord = (idx, i) => {
     const st = useStore.getState().S
     const e = st.active?.entries?.[idx]
-    if (!e || !liveRecordsOn(st) || modeAt(idx) !== 'reps') return
+    if (!e || !liveRecordsOn(st) || modeAt(idx) !== 'reps') return false
     const formula = formulaOf(st)
     const kinds = entryRecords(e, recordBaseline(sessionHistory(st), e.id, { as: entryDbLoad(e), formula }), formula)[i] || []
-    if (!kinds.length) return
+    if (!kinds.length) return false
     vibrate([40, 60, 40, 60, 120])
+    // Setline: Focus shows it once, by the set (FocusView.jsx).
+    useUI.setState({ slRecord: { idx, i, kinds, at: Date.now() } })
     if (recordSoundOn(st)) { beep(st.sound, 1320, 0.1, 0.14); beep(st.sound, 1760, 0.22, 0.26) }
     // Spoken cues (Settings → Timer alerts → Voice): the style's line for a record, or a clip.
     cues.record()
+    return true
   }
   const toggle = (idx, i, side, { quiet = false, onFocusProgress } = {}) => {
     // Ticking a set ends the typing in that row: drop the keyboard before the rest timer, the
@@ -2246,7 +2295,9 @@ function ActiveWorkout() {
       if (e.sets[i].done && !editing) {
         // A set logged while paused (#976): you are back, and so is the clock.
         if (isPaused(s.active)) resumeWorkout(s.active)
-        if (!quiet) { beep(S.sound, 1040, 0.12); vibrate(30) }
+        // The tick's buzz comes after the update, once we know whether a record buzz replaces it
+        // (one action, one vibration: cheerRecord).
+        if (!quiet) beep(S.sound, 1040, 0.12)
         // The unit that owns the ticked set — not the marked one. Since !92 the marker no longer
         // follows a finished exercise, and in list mode any exercise can be worked on, so judging
         // the marker's unit here declared the workout complete after one set elsewhere.
@@ -2262,7 +2313,7 @@ function ActiveWorkout() {
       }
     }, true)
     if (editing) return
-    if (checked && !quiet) cheerRecord(idx, i)
+    if (checked && !quiet && !cheerRecord(idx, i)) vibrate(30)
     if (workoutDone) workoutCompleteSheet()
     else if (exJustDone && cardioEntry) useUI.getState().toast(t('Cardio logged'))
     else if (exJustDone && m === 'time') useUI.getState().toast(t('Hold logged'))
@@ -2756,6 +2807,14 @@ function ActiveWorkout() {
     {sessionPin && <div className="exnote gym-pin wk-gym-pin" role="note"><Icon name="mapPin" style={{ fontSize: 'var(--fs-footnote)', marginInlineEnd: 5, verticalAlign: '-2px' }} />
       <b>{sessionPin.gym.name || t('My gym')}:</b> {sessionPin.text}</div>}
 
+    {/* Setline: how long the rest of the session will take, and one tap to fit it. */}
+    {!editing && A.entries.length > 0 && (() => {
+      const mins = minutesLeft(S)
+      return <div className="sl-timeline">
+        <span>{mins ? t('~{0} min left', mins) : t('All sets logged')}{A.fit?.budget ? ' · ' + t('fitted to {0} min', A.fit.budget) : ''}</span>
+        {mins ? <button type="button" onClick={() => sessionFitSheet({ during: true })}>{t('Adjust time')}</button> : null}
+      </div>
+    })()}
     {A.entries.length ? (listMode ? (
       <div className="workout-list" data-testid="workout-list" ref={listRef}>
         {units.map((u, ui) => {

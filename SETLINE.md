@@ -10,7 +10,30 @@ openGym's code stays as close to upstream as possible. The Setline changes live 
 - `.github/workflows/setline-ipa.yml`: builds `Setline-unsigned.ipa` on a macOS runner.
 - `frontend/src/setline.css`: the Setline skin (dark, minimal, spring animations), loaded after
   `index.css` in `frontend/src/main.jsx`. It only overrides styles; reduced motion turns it off.
+- `frontend/src/lib/session-fit.js`: fits a session into 25 or 40 minutes (priorities stay whole).
+- `frontend/src/lib/equipment-busy.js`: "Equipment busy" → do it later.
+- `frontend/src/lib/setline-last.js`, `setline-next.js`: the "Last time" line in Focus and the
+  "Next time" card on the finish screen.
+- `frontend/src/components/SessionFit.jsx`: the 25 min · 40 min · Full sheet.
+- Small hooks in `views/Home.jsx` (the Today card), `views/FocusView.jsx` (the set log and rest
+  slot), `views/Workout.jsx` (busy, time left, one vibration per action) and `sheets.jsx` (the
+  Next time card). New profiles start on mint and the Focus layout (`store/useStore.js` freshState).
 - `SETLINE.md`: this file.
+
+## What Setline changes during a workout
+
+- **Today**: one Start or Resume, the next session of your rotation, the week at a glance, and
+  25 min · 40 min · Full. Challenges, streaks and other cards follow Settings → Modules.
+- **Focus** (the default for new profiles): weight and reps largest, "Last time: 75 kg × 8" under
+  them, Video, History, Settings and Busy one tap away. Log set turns into the rest panel in the
+  same place: the clock, "Next: 77.5 kg × 8" and Skip rest.
+- **Shorter session**: priorities keep every set, warm-up and rest; other exercises lose extra
+  sets first, then whole exercises, then sets down to one. A preview comes first. Only the session
+  changes; dropped sets lower that session's target so progression does not read them as a miss.
+- **Equipment busy**: Do it later (to the end of the session) or Swap (your planned alternative
+  first, then the picker on the same muscle and your gym's equipment).
+- **Finish**: one "Next time" card for a priority lift, from the normal progression, with the
+  reason.
 
 ## 1. Check your certificate first
 

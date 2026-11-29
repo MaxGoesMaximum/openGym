@@ -37,6 +37,9 @@ import RecoveryHint from '../components/RecoveryHint.jsx'
 import { FastingLine } from '../components/SisterApps.jsx'
 import { ChallengesCard } from '../components/Challenges.jsx'
 import { isOn } from '../lib/modules.js'
+import { sessionFitSheet, readPendingFit, writePendingFit, minutesLeft, fitOpts } from '../components/SessionFit.jsx'
+import { buildCombinedEntries } from '../lib/session-merge.js'
+import { estimateMin, BUDGETS } from '../lib/session-fit.js'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
 export default function Home() {
@@ -137,12 +140,19 @@ export default function Home() {
   return <div className="narrow">
     <div className="hdr">
       <SeasonDeco spot="header-bats" />
-      <div><h1>{user ? t('Hi {0}', user.name) : 'openGym'}</h1><div className="sub">{today.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
+      <div><h1>{user ? t('Hi {0}', user.name) : 'Setline'}</h1><div className="sub">{today.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
       <button className="iconbtn" data-tour="settings-gear" onClick={() => nav('/settings')} aria-label={trouble ? t('Settings') + ', ' + t('Connection problem') : t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
     </div>
     <TrainerNotice />
 
-    <div className="card">
+    {/* Setline (SETLINE.md): one clear way in. What is next (in a rotation, the next session in it),
+        one Start or Resume, how long you have, and the week at a glance. The full week card and
+        the extra cards stay below, each behind its module (Settings → Modules). */}
+    <SetlineToday S={S} todayRoutines={todayRoutines} todayName={todayName} doneToday={doneToday}
+      editingSaved={editingSaved} onStart={onToday} next={next} rotating={rotating} wkStart={wkStart} doneDays={doneDays}
+      left={left} />
+
+    {!splitDay ? null : <div className="card">
       {/* A running programme (lib/programmes.js) wrote this week's plan: where it stands, one tap from its screen. */}
       {progChip && <button type="button" className="chip ichip prog-chip" onClick={() => nav('/plan/programmes')}><Icon name="calendar" /><span>{progChip}</span></button>}
       {/* A coach week runs by order, not by weekday, so its progress row stands in for the
@@ -218,7 +228,7 @@ export default function Home() {
         </Button>
       </div>}
       <SeasonDeco spot="home-hero" />
-    </div>
+    </div>}
 
     {/* Monday: Your week; the 1st: Your month (lib/recap.js). Off in Settings → Look & Home. */}
     <RecapHomeCard S={S} />
@@ -236,7 +246,7 @@ export default function Home() {
     <DeloadCard S={S} />
 
     {/* This month's three challenges and how far you are (lib/challenges.js). */}
-    <ChallengesCard S={S} />
+    {on('motivation') && <ChallengesCard S={S} />}
 
     {/* Jump to the gym check-in cards (QR membership codes). Shown here as a quick tap on
         arrival at the gym; folds away per user via the "Gym check-in" switch in Settings. */}
@@ -315,5 +325,60 @@ export default function Home() {
     </div>
       // Motivation off: no streak card, but the weekly sets line it carried keeps a card of its own.
       : S.homeMuscleSets === true && <div className="card wsets-solo"><WeeklySetsHomeLine S={S} onOpen={() => nav('/stats?section=lifts')} /></div>}
+  </div>
+}
+
+// Setline's Today: the next session, one Start or Resume, the time you have, and the week.
+function SetlineToday({ S, todayRoutines, todayName, doneToday, editingSaved, onStart, next, rotating, wkStart, doneDays, left }) {
+  const nav = useNavigate()
+  const ids = todayRoutines.map(r => r.id)
+  const active = S.active
+  // What Start will put on screen, built the way Start builds it, for "5 exercises · ~52 min".
+  const built = useMemo(() => (active || !ids.length ? null : buildCombinedEntries(S, ids)), [active, ids.join('|'), S.routines, S.workouts]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [pending, setPending] = useState(() => readPendingFit())
+  const chosen = active ? (active.fit?.budget ?? null) : (pending && pending.ids.join('|') === ids.join('|') ? pending.budget : null)
+  const restDay = !active && !ids.length
+  const eyebrow = active ? t('In progress') : doneToday ? t('Done today') : rotating && ids.length ? t('Next in your rotation') : ids.length ? t('Today') : t('Rest day')
+  const title = active ? active.name : doneToday ? (doneToday.name || t('Workout done')) : ids.length ? todayName : (next ? next.routine.name : t('Nothing planned'))
+  const minsLeft = active ? minutesLeft(S) : null
+  const meta = active
+    ? (minsLeft ? t('~{0} min left', minsLeft) : t('All sets logged'))
+    : built ? `${tn('{0} exercise', '{0} exercises', built.entries.length)} · ~${estimateMin(built.entries, fitOpts(S))} min`
+      : next ? t('Next session: {0}, {1}', t(DAYN[next.weekday]), next.routine.name) : t('Take it easy, or pick a workout below.')
+  const pick = b => {
+    if (active) { sessionFitSheet({ during: true, budget: b }); return }
+    if (!(b > 0)) { writePendingFit(null); setPending(null); return }
+    sessionFitSheet({ ids, budget: b })
+  }
+  const label = active ? (editingSaved ? t('Edit') : t('Resume')) : doneToday ? t('Start another session') : ids.length ? t('Start') : t('Plan a session')
+  const days = []
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(wkStart); d.setDate(wkStart.getDate() + i)
+    const iso = isoOf(d)
+    const done = doneDays.has(iso), plan = effectiveRoutineIds(S, iso).length > 0
+    const state = done ? t('done') : plan ? t('planned') : t('rest')
+    days.push(<div key={iso} className={'d' + (done ? ' done' : plan ? ' plan' : '') + (iso === todayISO() ? ' today' : '')} aria-label={`${t(DAYN[d.getDay()])}: ${state}`}>
+      <span aria-hidden="true">{t(DAYS[d.getDay()])}</span>
+      <span className="m" aria-hidden="true">{done ? <Icon name="check" /> : d.getDate()}</span>
+    </div>)
+  }
+  return <div className="card sl-today" data-tour="today">
+    <div className="sl-today-eyebrow">{eyebrow}</div>
+    <div className="sl-today-title">{title}</div>
+    <div className="sl-today-meta">{meta}</div>
+    <Button variant="primary" className="sl-start" icon={active ? 'play' : restDay ? 'plus' : 'play'}
+      onClick={restDay ? () => nav('/plan') : onStart}>{label}</Button>
+    {(active || ids.length > 0) && !doneToday && !editingSaved && <>
+      <div className="sl-fit" role="group" aria-label={active ? t('Time left') : t('Session length')}>
+        {BUDGETS.map(b => <button key={b} type="button" aria-pressed={chosen === b} onClick={() => pick(b)}>{t('{0} min', b)}</button>)}
+        <button type="button" aria-pressed={!(chosen > 0)} onClick={() => pick(null)}>{t('Full')}</button>
+      </div>
+      {!active && chosen > 0 && <div className="sl-fit-line">{t('Shortened to about {0} min. Start applies it.', chosen)}</div>}
+    </>}
+    <div className="sl-week" aria-label={t('This week')}>{days}</div>
+    {left && <div className="sl-week-sum">{left.left > 0 ? tn('{0} of {1} left this week', '{0} of {1} left this week', left.left, left.of) : t('All done this week. Nice.')}</div>}
+    {!active && <div style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
+      <Button size="sm" variant="ghost" className="dim" icon="swap" onClick={startPickerSheet}>{t('Choose a different workout')}</Button>
+    </div>}
   </div>
 }
