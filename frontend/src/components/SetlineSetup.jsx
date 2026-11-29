@@ -25,6 +25,7 @@ function Setup({ close }) {
   const [pull, setPull] = useState(cur.pull || guess('pull'))
   const [strength, setStrength] = useState(cur.strength ?? ((S.routines || []).some(r => r.ex?.some(e => e.id === BENCH)) ? BENCH : null))
   const [pins, setPins] = useState(cur.pins)
+  const [debrief, setDebrief] = useState(cur.debrief)
   const routines = S.routines || []
   const byId = id => routines.find(r => r.id === id)
   const lifts = useMemo(() => {
@@ -49,7 +50,7 @@ function Setup({ close }) {
   const save = () => {
     if (!ready) return
     useStore.getState().update(s => {
-      const next = { ...(s.setline || {}), mode: mode === 'upper' ? 'upper' : null, priorities: prios, strength, push, pull, pins }
+      const next = { ...(s.setline || {}), mode: mode === 'upper' ? 'upper' : null, priorities: prios, strength, push, pull, pins, debrief }
       s.setline = next
       if (mode === 'upper') {
         const seq = [push, pull]
@@ -108,6 +109,12 @@ function Setup({ close }) {
         </div>
       </div>)}
     </>}
+    <h4 className="sec">{t('After every workout')}</h4>
+    <div className="sl-fit sl-two" role="radiogroup" aria-label={t('Coach advice after every workout')}>
+      <button type="button" role="radio" aria-checked={debrief} aria-pressed={debrief} onClick={() => setDebrief(true)}>{t('Coach advice')}</button>
+      <button type="button" role="radio" aria-checked={!debrief} aria-pressed={!debrief} onClick={() => setDebrief(false)}>{t('Off')}</button>
+    </div>
+    <div className="small dim" style={{ margin: '8px 0 0' }}>{t('Your finished session goes to the AI Coach set up on your server (for example ChatGPT), and its advice shows on the finish screen.')}</div>
     <div style={{ height: 12 }} />
     <Button variant="primary" disabled={!ready} onClick={save}>{t('Save')}</Button>
     {mode === 'upper' && !ready && <div className="small dim" style={{ marginTop: 8, textAlign: 'center' }}>{t('Pick two muscle groups and a Push and a Pull routine.')}</div>}

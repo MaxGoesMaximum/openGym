@@ -48,6 +48,8 @@ export function setlineOf(S) {
     pins: Object.fromEntries(Object.entries(pins).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.filter(x => typeof x === 'string')])),
     customMin: custom >= CUSTOM_MIN[0] && custom <= CUSTOM_MIN[1] ? custom : null,
     reviewDay: Number.isInteger(raw.reviewDay) && raw.reviewDay >= 0 && raw.reviewDay <= 6 ? raw.reviewDay : 0,
+    // Ask the Coach (ChatGPT or another provider) for advice after every finished workout.
+    debrief: raw.debrief !== false,
   }
 }
 

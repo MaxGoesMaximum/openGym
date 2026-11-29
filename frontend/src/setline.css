@@ -355,3 +355,15 @@ body.sl-focus-rest .focus-view .focus-skip { visibility: hidden; }
 
 /* The slot is as tall as the rest panel, so Log set and the panel share one bottom edge. */
 .sl-slot { min-height: 186px; }
+
+/* Coach advice on the finish screen (components/SetlineDebrief.jsx). */
+.sl-debrief { margin: 4px 0 12px; }
+.sl-debrief .sl-plan-sub { margin-bottom: 10px; }
+.sl-debrief-score { font-size: 1.5rem; font-weight: 700; color: var(--acc-ink, var(--label)); font-variant-numeric: tabular-nums; }
+.sl-debrief-score small { font-size: .8rem; font-weight: 500; color: var(--label-2); margin-left: 1px; }
+.sl-debrief-sum { color: var(--label); line-height: 1.45; margin: 6px 0 10px; }
+.sl-debrief-next { display: flex; gap: 8px; align-items: flex-start; color: var(--label-2); line-height: 1.4; margin-bottom: 12px; }
+.sl-debrief-next svg { flex: none; margin-top: 3px; color: var(--acc-ink, var(--label)); }
+.sl-debrief-wait::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--label-2); animation: sl-breathe 1.4s ease-in-out infinite; vertical-align: middle; }
+@keyframes sl-breathe { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .sl-debrief-wait::after { animation: none; } }

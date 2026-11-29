@@ -94,3 +94,19 @@ services:
       - ORIGIN=${ORIGIN:-}
       # The prefix under a subpath deployment, for the sign-in pointer its 401 carries.
       - BASE_PATH=${BASE_PATH:-}
+
+  # Optional (Setline): a free Cloudflare Tunnel, so the app gets a public https address with no
+  # open ports on your network. Create the tunnel in the Cloudflare dashboard (Zero Trust →
+  # Networks → Tunnels → Create → Cloudflared), give its public hostname the service
+  # `http://web:80`, and put its token in .env as TUNNEL_TOKEN with `COMPOSE_PROFILES=tunnel`.
+  # SETLINE.md, "Free public HTTPS with a Cloudflare Tunnel".
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    depends_on:
+      web:
+        condition: service_started
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}

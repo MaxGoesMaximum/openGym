@@ -23,6 +23,7 @@ import { beep, vibrate } from './lib/sound.js'
 import { t, tn, dateLocale, instrFor, instrTranslated, descFor, exerciseNameFor, exerciseNameClass, getLang, useLang } from './lib/i18n.js'
 import { nameIn, said } from './lib/a11y-name.js'
 import { nav, closeThenNav, navToWorkout } from './lib/nav.js'
+import SetlineDebriefCard from './components/SetlineDebrief.jsx'
 import { buildStarterPlan, starterPlanDays, starterPlanOptions, AWAY_PLANS } from './lib/starter.js'
 import OwnExerciseMedia from './components/OwnExerciseMedia.jsx'
 import Media, { Thumb } from './components/Media.jsx'
@@ -4727,6 +4728,7 @@ function FinishSummary({ w, prs, e1prs = [], additions = [], prio = [], close })
     </div>}
     <CircuitResults w={w} />
     <SetlineNextCard st={st} w={w} prio={prio} />
+    <SetlineDebriefCard st={st} w={w} onOpen={() => closeThenNav(close, '/coach')} />
     {/* Done is one tap away right under the numbers: the body map, what's next and the photo
         corner sit below it for whoever wants them, nobody has to scroll to leave (Discord). */}
     <div className="fin-actions">

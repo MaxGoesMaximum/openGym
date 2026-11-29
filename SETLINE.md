@@ -22,6 +22,10 @@ openGym's code stays as close to upstream as possible. The Setline changes live 
   Upper Body mode, the deterministic planner, its client, and the next-set suggestion during rest.
 - `frontend/src/components/SetlineSetup.jsx`, `SetlineProgress.jsx`: setup and Progress → Upper Body.
 - `api/planner/`: the planner on the server (routes `/api/setline/*`, weekly review tick).
+- `frontend/src/components/SetlineDebrief.jsx`: Coach advice (for example ChatGPT) on the finish
+  screen after every workout.
+- `docker-compose.yml`: the optional `cloudflared` service (profile `tunnel`) for a free public
+  https address.
 - `api/Dockerfile` builds from the repository root (`docker-compose.yml`, CI) to carry `frontend/src`.
 - `SETLINE.md`: this file.
 
@@ -94,7 +98,8 @@ docker compose ps             # both healthy after ~30 s
 - **Data:** everything is in `./data` next to `docker-compose.yml`. That includes profiles,
   passkeys and uploads, plus `./data/setline/` with the planner's proposals. Back it up with
   `tar czf setline-data-$(date +%F).tgz data/`.
-- **No AI:** the planner needs no AI credentials. Leave `API_TARGET` unset.
+- **No AI needed:** the planner needs no AI credentials. Leave `API_TARGET` unset. The optional
+  ChatGPT advice is below.
 
 ### Private HTTPS with Tailscale Serve
 
@@ -116,6 +121,67 @@ FIRST_USER_ADMIN=1     # optional, before creating the first profile
 
 Only devices on your tailnet can reach it. Open the URL on your iPhone (with Tailscale on),
 create your profile, and pair the Setline app under Settings → Account.
+
+### Free public HTTPS with a Cloudflare Tunnel
+
+The server keeps running on your VM; Cloudflare gives it a public `https://` address for free.
+No ports are opened on your router, and your phone reaches it from anywhere without Tailscale.
+
+You need a free Cloudflare account and a domain whose DNS is on Cloudflare (any cheap domain
+works; Cloudflare sells them at cost). The temporary `trycloudflare.com` addresses change on every
+restart, and passkeys are tied to one exact hostname, so they are not usable for this.
+
+1. Cloudflare dashboard → **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**.
+   Name it `setline`. Copy the **token** from the install command (the long `eyJ…` string).
+2. **Public hostname**: subdomain `setline`, your domain, service type **HTTP**, URL `web:80`.
+3. On the VM, add to `.env` (the token is a secret: `.env` is never committed):
+
+   ```bash
+   COMPOSE_PROFILES=tunnel
+   TUNNEL_TOKEN=eyJh...
+   RP_ID=setline.yourdomain.com
+   ORIGIN=https://setline.yourdomain.com
+   CF_CONNECTING_IP='$http_cf_connecting_ip'
+   FIRST_USER_ADMIN=1     # before creating the first profile
+   ```
+
+4. `docker compose up -d`, then `docker compose logs cloudflared` should show
+   `Registered tunnel connection`. Open `https://setline.yourdomain.com`, create your profile.
+
+Optional but sensible: Zero Trust → Access → put an Access policy on the hostname with only your
+email. Leave `/api/*` out of it (bypass), or the iPhone app cannot sync through it.
+
+## ChatGPT advice after every workout
+
+After every finished workout, Setline sends that session to the AI Coach on your server and shows
+its advice on the finish screen: a score out of ten, a short summary and what to do next time.
+**Read the full debrief** opens it in the Coach, where you can ask follow-up questions. It is
+switched on in Upper Body setup → **After every workout** (on by default), and it never replaces a
+plan or suggestions the Coach is still waiting on you for.
+
+ChatGPT has no way for another app to post into one of your existing ChatGPT chats, so the
+conversation lives in Setline's Coach instead. Two ways to connect it:
+
+- **Your ChatGPT plan (no API key, no extra cost):** put `COACH_CHATGPT_PLAN=on` in `.env`, run
+  `docker compose up -d`, then as the admin: Settings → AI Coach → **ChatGPT plan (preview)** →
+  **Continue with ChatGPT**. Sign in, and paste the `http://127.0.0.1:1455/…` address it lands on
+  back into the card (that error page is expected). Requests count against your Plus or Pro
+  limits. Details in `docs/AI_COACH.md`, "Your ChatGPT plan".
+- **An OpenAI API key:** Settings → AI Coach → **OpenAI** → paste a key from
+  platform.openai.com. Pay as you go; one debrief is a fraction of a cent on a small model.
+
+Then open the Coach once on your phone and agree to sharing your training with it. The first
+finished workout after that gets its debrief automatically.
+
+## Connect the iPhone app to your server
+
+1. Open your server in Safari (the Cloudflare or Tailscale address) and sign in.
+2. Settings → Account → **Pair the mobile app**: confirm it is you, and a one-time code appears
+   (valid 5 minutes).
+3. In the Setline app: on first launch choose your own server, or later Settings → Account →
+   **Connect to my server**. Enter `https://setline.yourdomain.com` and the code.
+
+The app keeps working offline and syncs when the server is reachable again.
 
 ## 1. Check your certificate first
 
