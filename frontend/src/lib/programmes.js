@@ -63,11 +63,14 @@ export const cleanRpe = v => {
   return n >= RPE_MIN && n <= RPE_MAX ? half(n) : null
 }
 
+export const UPPER_BODY_MUSCLES = ['chest', 'lats', 'upper-back', 'biceps', 'triceps', 'front-delts', 'side-delts', 'rear-delts']
+
 function cleanTarget(x) {
   if (!isMap(x)) return null
   const pct = cleanPct(x.pct), rpe = cleanRpe(x.rpe)
-  if (pct == null && rpe == null) return null
-  return { ...(pct != null ? { pct } : {}), ...(rpe != null ? { rpe } : {}) }
+  const sets = Number.isInteger(x.sets) && x.sets >= 1 && x.sets <= 20 ? x.sets : null
+  if (pct == null && rpe == null && sets == null) return null
+  return { ...(pct != null ? { pct } : {}), ...(rpe != null ? { rpe } : {}), ...(sets != null ? { sets } : {}) }
 }
 
 /** One week as stored: only what it says, so an empty week is `{}`. */
@@ -110,6 +113,8 @@ export function normalizeProgramme(p) {
   if (!weeks.length) weeks.push({})
   const seq = Array.isArray(p.sequence) ? p.sequence.filter(x => typeof x === 'string' && x) : []
   const out = { ...p, name: String(p.name ?? '').trim().slice(0, 80), weeks }
+  if (out.upperBody === true) out.priorities = UPPER_BODY_MUSCLES.filter(muscle => Array.isArray(p.priorities) && p.priorities.includes(muscle))
+  else { delete out.upperBody; delete out.priorities }
   if (seq.some(x => x !== REST)) { out.sequence = seq; delete out.days }
   else { delete out.sequence; out.days = cleanDays(p.days) }
   return out
@@ -325,12 +330,13 @@ export function programmeSlot(S, rid, exId, iso = todayISO()) {
   const pct = own.pct != null ? own.pct : null
   const rpe = own.rpe != null ? own.rpe : w.rpe != null ? w.rpe : null
   const deload = w.deload === true
-  if (pct == null && rpe == null && !deload) return null
+  const sets = deload ? null : own.sets
+  if (pct == null && rpe == null && sets == null && !deload) return null
   const bump = Number(S.programme?.bump) || 0
   return {
     ...(pct != null ? { pct: Math.min(PCT_MAX, pct + bump) } : {}),
     ...(rpe != null ? { rpe } : {}),
-    deload, week: st.week, weeks: st.weeks, name: st.programme.name, bump,
+    deload, ...(sets != null ? { sets } : {}), ...(st.programme.upperBody ? { upperBody: true } : {}), week: st.week, weeks: st.weeks, name: st.programme.name, bump,
   }
 }
 
@@ -377,7 +383,7 @@ export function importedProgramme(p, ridMap, exMap = {}, now = Date.now()) {
   // the synced profile), and a loop or a week of targets only as long as anyone writes one.
   if (!isMap(p)) return null
   const n = normalizeProgramme({
-    id: 'x', name: p.name, weeks: p.weeks, days: p.days,
+    id: 'x', name: p.name, weeks: p.weeks, days: p.days, upperBody: p.upperBody, priorities: p.priorities,
     ...(Array.isArray(p.sequence) ? { sequence: p.sequence.slice(0, IMPORT_MAX_SEQUENCE) } : {}),
   })
   if (!n) return null

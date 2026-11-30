@@ -125,7 +125,30 @@ export const buildStarterPlan = (id, equipment, machines) => {
 // target is keyed by exercise id (lib/programmes.js), a %1RM only on the barbell lifts.
 const BARBELL = ['0043', '0025', '0027', '0085', '0047']
 const pcts = (pct, rpe) => ({ rpe, t: Object.fromEntries(BARBELL.map(id => [id, { pct }])) })
+const UPPER_BODY = [
+  [1, 'Chest and back', [
+    ['0025', 3, 5, 8], ['9698', 3, 8, 12], ['0314', 2, 8, 12],
+    ['0334', 2, 12, 20], ['0201', 2, 10, 15],
+  ]],
+  [3, 'Back and shoulders', [
+    ['0198', 3, 6, 10], ['0405', 3, 8, 12], ['0861', 2, 8, 12],
+    ['0380', 2, 12, 20], ['0294', 2, 10, 15],
+  ]],
+  [5, 'Chest, back and arms', [
+    ['0314', 3, 6, 10], ['0198', 2, 8, 12], ['9698', 2, 8, 12],
+    ['0334', 2, 12, 20], ['0294', 2, 10, 15], ['0201', 2, 10, 15],
+  ]],
+]
+const upperBodyPlan = () => {
+  const routines = UPPER_BODY.map(([, name, exercises]) => ({
+    id: uid(), name,
+    ex: exercises.map(([id, sets, repsMin, reps]) => ({ id, sets, repsMin, reps, weight: 0, prog: 'double' })),
+  }))
+  return { routines, schedule: routines.map((routine, index) => ({ day: UPPER_BODY[index][0], routineId: routine.id })) }
+}
+
 const PROGRAMMES = {
+  'upper-body-6': { weeks: [7, 7, 8, 8, 9, 6].map((rpe, i) => ({ rpe, ...(i === 5 ? { deload: true } : {}) })) },
   // Four weeks on the 5×5 routines: heavier each week, then a light one to come back fresh.
   'strength-4': { plan: '5x5', weeks: [pcts(72.5, 7), pcts(77.5, 8), pcts(82.5, 8.5), { ...pcts(60, 6), deload: true }] },
   // Six weeks of upper/lower by effort only: the policy keeps the weights, the RPE climbs.
@@ -136,7 +159,7 @@ const PROGRAMMES = {
 
 /** [{ id, weeks, days }] for the chooser. */
 export const starterProgrammeOptions = () =>
-  Object.entries(PROGRAMMES).map(([id, p]) => ({ id, weeks: p.weeks.length, days: PLANS[p.plan].schedule.length }))
+  Object.entries(PROGRAMMES).map(([id, p]) => ({ id, weeks: p.weeks.length, days: p.plan ? PLANS[p.plan].schedule.length : UPPER_BODY.length }))
 
 /**
  * Fresh routines and the programme over them (not saved, not started), or null for an unknown id.
@@ -144,9 +167,9 @@ export const starterProgrammeOptions = () =>
  */
 export const buildStarterProgramme = (id, name, now = Date.now()) => {
   const def = PROGRAMMES[id]
-  const plan = def && buildStarterPlan(def.plan)
+  const plan = def && (def.plan ? buildStarterPlan(def.plan) : upperBodyPlan())
   if (!plan) return null
   const days = {}
   for (const { day, routineId } of plan.schedule) (days[day] = days[day] || []).push(routineId)
-  return { routines: plan.routines, programme: { id: uid(), name, at: now, src: id, days, weeks: JSON.parse(JSON.stringify(def.weeks)) } }
+  return { routines: plan.routines, programme: { id: uid(), name, at: now, src: id, ...(id === 'upper-body-6' ? { upperBody: true, priorities: [] } : {}), days, weeks: JSON.parse(JSON.stringify(def.weeks)) } }
 }

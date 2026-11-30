@@ -133,7 +133,7 @@ function planEntry(stored, cfg, routine, { noProg = false } = {}) {
     }
   }
   // What the rows are built from: the routine's own, with a deload week's fewer sets.
-  const rowCfg = cycle ? { ...cfg, sets: plan.sets } : cfg
+  const rowCfg = cycle ? { ...cfg, sets: plan.sets } : slot?.sets != null ? { ...cfg, sets: slot.sets } : cfg
   const policyKind = plan.kind
   if (slot) plan = programmePlan(st, cfg, plan, slot, step)
   const planReps = !startsFromLast(st) || plan.kind === 'programme'
@@ -227,7 +227,9 @@ export function programmePlan(st, cfg, plan, slot, step) {
   const why = [slot.pct != null && weight != null ? 'Week {0} of {1}: {2}% of your best 1RM' : slot.deload ? 'Week {0} of {1}: deload week' : 'Week {0} of {1}',
     slot.week, slot.weeks, slot.pct]
   return {
+    ...(slot.upperBody && slot.pct == null ? plan : {}),
     policy: plan.policy, kind: 'programme', why,
+    ...(slot.sets != null ? { sets: slot.sets } : {}),
     // Without a weight of its own the policy's stands, so the weight still moves as it would have.
     ...(weight != null ? { weight } : plan.weight != null ? { weight: plan.weight } : {}),
     prog: { week: slot.week, weeks: slot.weeks, ...(slot.pct != null ? { pct: slot.pct } : {}), ...(slot.rpe != null ? { rpe: slot.rpe } : {}), ...(slot.deload ? { deload: true } : {}) },

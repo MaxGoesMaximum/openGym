@@ -13,17 +13,20 @@ import { Button, NumberField, Row, Section, Stepper, Switch } from '../component
 import { effortOf, modeOf, isBw } from '../lib/history.js'
 import { exOr } from '../lib/exercises.js'
 import { weightIncrement } from '../lib/progression.js'
+import { MUSCLE_NAME } from '../lib/muscles.js'
+import { upperBodyWeek, previewExerciseWeight } from '../lib/upper-body-programme.js'
 import { REST } from '../lib/rotation.js'
 import { starterProgrammeOptions, buildStarterProgramme } from '../lib/starter.js'
 import { exView, viewTarget, exUnitOf } from '../lib/ex-unit.js'
 import {
   programmesOf, programmeById, programmeStatus, newProgramme, saveProgramme, deleteProgramme, resizeWeeks,
   stepWeek, cleanWeek, currentSchedule, startProgramme, pauseProgramme, resumeProgramme, endProgramme,
-  repeatProgramme, programmeRoutineIds, pctWeight, rpeAs, cleanPct, programmeChip, MAX_WEEKS, REPEAT_BUMP,
+  repeatProgramme, programmeRoutineIds, UPPER_BODY_MUSCLES, pctWeight, rpeAs, cleanPct, programmeChip, MAX_WEEKS, REPEAT_BUMP,
 } from '../lib/programmes.js'
 
 // Names and blurbs as t() literals, for check-source-strings.mjs (see lib/starter.js).
 const STARTER_COPY = {
+  'upper-body-6': () => ({ name: t('Upper body — muscle and strength'), about: t('Three upper-body sessions, five training weeks and a deload.') }),
   'strength-4': () => ({ name: t('Strength block, 4 weeks'), about: t('Three days on the 5×5 routines, a little heavier every week, then a light week to bounce back.') }),
   'hypertrophy-6': () => ({ name: t('Upper / lower by effort, 6 weeks'), about: t('Four days. Your progression picks the weights, the effort climbs to RPE 9, then a deload.') }),
   'linear-12': () => ({ name: t('Linear 5×5 style, 12 weeks'), about: t('Three days of plain linear progression, with a deload every fourth week.') }),
@@ -262,6 +265,59 @@ function PctField({ pct, onChange, label }) {
 }
 const weekSheet = (id, index) => useUI.getState().openSheet(close => <WeekSheet id={id} index={index} close={close} />)
 
+function UpperBodyPreview({ S, programme, edit, running }) {
+  const [selected, setSelected] = useState(0)
+  const index = Math.min(selected, programme.weeks.length - 1)
+  const week = programme.weeks[index]
+  const { sessions, volume } = upperBodyWeek(S, programme, index)
+  const move = (id, from, to) => edit(current => {
+    const days = { ...current.days, [from]: current.days[from].filter(rid => rid !== id) }
+    days[to] = [...new Set([...(days[to] || []), id])]
+    return { ...current, days }
+  })
+
+  return <section className="card">
+    <h2>{t('Upper-body programme preview')}</h2>
+    <p className="small dim">{t('Choose the muscles to prioritize in your weekly review.')}</p>
+    <div className="mchips">
+      {UPPER_BODY_MUSCLES.map(muscle => {
+        const chosen = programme.priorities.includes(muscle)
+        return <Button key={muscle} size="sm" variant={chosen ? 'tinted' : 'ghost'} aria-pressed={chosen}
+          onClick={() => edit(current => ({
+            ...current, priorities: chosen ? current.priorities.filter(m => m !== muscle) : [...current.priorities, muscle],
+          }))}>{t(MUSCLE_NAME[muscle])}</Button>
+      })}
+    </div>
+    <label className="row between">{t('Preview week')}
+      <select className="input" value={index} onChange={event => setSelected(Number(event.target.value))}>
+        {programme.weeks.map((_, i) => <option key={i} value={i}>{t('Week {0}', i + 1)}</option>)}
+      </select>
+    </label>
+    <p className="small dim">{weekSummary(week, S)}</p>
+    {sessions.map(({ id, day, name, exercises }, position) => <details key={`${id}:${position}`}>
+      <summary>{day == null ? name : `${t(DAYS[day])} · ${name}`}</summary>
+      {!running && day != null && <label className="row between">{t('Training day')}
+        <select className="input" value={day} onChange={event => move(id, day, Number(event.target.value))}>
+          {weekOrder(weekStartOf(S)).map(d => <option key={d} value={d}>{t(DAYS[d])}</option>)}
+        </select>
+      </label>}
+      <ul className="small">{exercises.map((exercise, i) => {
+        const { id: exId, repsMin, reps, sets, rpe } = exercise
+        const current = previewExerciseWeight(S, id, exercise, week, index)
+        const range = repsMin > 0 && repsMin < reps ? `${repsMin}–${reps}` : reps
+        return <li key={i}>{exerciseNameText(exOr(exId))} · {sets} × {range || '–'}
+          {rpe != null && <> · {rpeText(rpe, S)}</>}
+          {current && <> · {fmtNum(current.weight)} {current.unit}</>}
+        </li>
+      })}</ul>
+    </details>)}
+    <p className="small dim">{t('Estimated loads use your current training history.')}</p>
+    <dl>{UPPER_BODY_MUSCLES.map(muscle => <div key={muscle} className="row between">
+      <dt>{t(MUSCLE_NAME[muscle])}</dt><dd>{t('{0} sets', fmtNum(Math.round((volume[muscle] || 0) * 10) / 10))}</dd>
+    </div>)}</dl>
+  </section>
+}
+
 export function ProgrammeEdit() {
   const nav = useNavigate()
   const { id } = useParams()
@@ -302,6 +358,7 @@ export function ProgrammeEdit() {
       <Row icon="download" title={t('Use my current plan')} subtitle={t('The schedule in your plan right now becomes this programme’s.')}
         onClick={() => edit(cur => { const { days, sequence, ...rest } = cur; return { ...rest, ...currentSchedule(S) } })} />
     </div>
+    {p.upperBody && <UpperBodyPreview S={S} programme={p} edit={edit} running={running} />}
     <Section title={t('Weeks')} footer={t('The week is the calendar week: week 1 is the one you start in. A pause holds it.')}>
       <WeeklyEffortChart weeks={p.weeks} S={S} />
       {p.weeks.map((w, i) => <Row key={i} title={t('Week {0}', i + 1)} subtitle={weekSummary(w, S)} accessory="chevron"
