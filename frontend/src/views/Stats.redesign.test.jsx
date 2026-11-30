@@ -114,6 +114,19 @@ describe('Stats redesign: Muscles', () => {
     expect(muscles().dataset.tour).toBe('stats-body')
   })
 
+  it('shows upper-body muscle volume for the selected week', () => {
+    mount(small({ workouts: [
+      done('2026-09-30', 'chest', 8),
+      done('2026-09-30', 'biceps', 3),
+      done('2026-09-30', 'side delts', 2),
+      done('2026-09-23', 'chest', 5),
+    ] }))
+    const values = () => [...muscles().querySelectorAll('.upper-body-volume .sbar-v')].map(v => v.textContent)
+    expect(values()).toEqual(['8', '3', '0', '2', '0'])
+    click(muscles().querySelector('[aria-label="Previous week"]'))
+    expect(values()).toEqual(['5', '0', '0', '0', '0'])
+  })
+
   it('draws each main muscle against its range, five rows until Show more, the plan as a tick', () => {
     mount(small({ workouts: [done('2026-09-30', 'chest', 8), done('2026-09-30', 'biceps', 3), done('2026-09-30', 'forearm', 2)] }))
     expect(rows().map(r => r.dataset.muscleVolume)).toEqual(['chest', 'biceps', 'triceps', 'front-delts', 'side-delts'])

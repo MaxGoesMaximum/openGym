@@ -205,6 +205,31 @@ const SET_STATUS = { below: () => t('room for more'), in: () => t('in range'), a
    (a week, or the weekly average of a longer window), Planned the sets your plan programs in a
    week. This week's plan rides along on the Completed bars as a tick, so the old "11/11 · 100%"
    is still there to read. Fatigue and Strength stay one tap away in the same card. */
+const UPPER_BODY_GROUPS = [
+  { key: 'push', label: () => t('Push muscles'), muscles: ['chest', 'front-delts', 'triceps'] },
+  { key: 'pull', label: () => t('Pull muscles'), muscles: ['lats', 'upper-back', 'rear-delts', 'biceps'] },
+  ...['front-delts', 'side-delts', 'rear-delts'].map(muscle => ({
+    key: muscle, label: () => t(MUSCLE_NAME[muscle]), muscles: [muscle],
+  })),
+]
+
+function UpperBodyVolume({ load, weeks }) {
+  const groups = UPPER_BODY_GROUPS.map(group => ({
+    ...group, value: round1(group.muscles.reduce((sum, muscle) => sum + (load[muscle] || 0), 0) / weeks),
+  }))
+  const max = Math.max(...groups.map(group => group.value))
+  if (!max) return null
+
+  return <details className="upper-body-volume">
+    <summary>{t('Upper-body volume')}</summary>
+    <p className="small dim">{t('Weighted sets per week. One set can contribute to several muscles.')}</p>
+    <div className="sbar-list">
+      {groups.map(group => <BarRow key={group.key} label={group.label()}
+        value={fmtNum(group.value)} fill={group.value / max} />)}
+    </div>
+  </details>
+}
+
 function MusclesCard({ S, planFocus = false }) {
   const nav = useNavigate()
   const [view, setView] = useState('sets')
@@ -334,6 +359,7 @@ function MusclesCard({ S, planFocus = false }) {
             <Button size="sm" variant="ghost" icon="slider" onClick={muscleTargetsSheet}>{t('Ranges')}</Button>
           </div>
         </>}
+      {!sel && <UpperBodyVolume load={planned ? plan : done} weeks={planned ? 1 : weeks} />}
       {!sel && missed.length > 0 && inWin.length > 0 && <>
         {/* Folded to one line with its count, the chips a tap away; a chip opens the exercises
             for that muscle (#553). A muscle on a row above is not repeated here. */}

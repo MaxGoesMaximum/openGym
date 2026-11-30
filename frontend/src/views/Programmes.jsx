@@ -42,6 +42,42 @@ export function weekSummary(w, S) {
   return parts.length ? parts.join(' · ') : t('Nothing set, progression as usual')
 }
 
+function WeeklyEffortChart({ weeks, S }) {
+  const effort = effortOf(S)
+  const isRir = effort === 'rir'
+  const upper = isRir ? 4 : 10
+  const lower = isRir ? 0 : 6
+  const width = 320
+  const start = 28
+  const end = width - 12
+  const top = 14
+  const bottom = 90
+  const x = index => weeks.length === 1 ? (start + end) / 2 : start + index * (end - start) / (weeks.length - 1)
+  const y = value => top + (upper - value) * (bottom - top) / (upper - lower)
+  const targets = weeks.map(week => week.rpe == null ? null : rpeAs(week.rpe, effort).v)
+  if (targets.every(value => value == null)) return null
+
+  return <div className="prog-effort-chart">
+    <strong>{isRir ? t('RIR targets by week') : t('RPE targets by week')}</strong>
+    <svg viewBox={`0 0 ${width} 112`} aria-hidden="true">
+      {[upper, (upper + lower) / 2, lower].map(value => <g key={value}>
+        <line x1={start} y1={y(value)} x2={end} y2={y(value)} stroke="currentColor" opacity=".22" />
+        <text x={start - 7} y={y(value)} textAnchor="end" dominantBaseline="middle">{fmtNum(value)}</text>
+      </g>)}
+      {targets.map((value, index) => {
+        const previous = targets[index - 1]
+        return <g key={index}>
+          {value != null && previous != null && <line x1={x(index - 1)} y1={y(previous)}
+            x2={x(index)} y2={y(value)} stroke="var(--acc)" strokeWidth="2" />}
+          {value != null && <circle cx={x(index)} cy={y(value)} r="4" fill="var(--acc)" />}
+          {weeks[index].deload && <circle cx={x(index)} cy="101" r="3" fill="var(--orange)" />}
+        </g>
+      })}
+    </svg>
+    {weeks.some(week => week.deload) && <span className="small dim"><span className="prog-deload-dot" aria-hidden="true" />{t('Deload week')}</span>}
+  </div>
+}
+
 function scheduleSummary(S, p) {
   const name = id => (id === REST ? t('Rest day') : (S.routines || []).find(r => r.id === id)?.name)
   if (p.sequence) return p.sequence.map(name).filter(Boolean).join(' → ')
@@ -267,6 +303,7 @@ export function ProgrammeEdit() {
         onClick={() => edit(cur => { const { days, sequence, ...rest } = cur; return { ...rest, ...currentSchedule(S) } })} />
     </div>
     <Section title={t('Weeks')} footer={t('The week is the calendar week: week 1 is the one you start in. A pause holds it.')}>
+      <WeeklyEffortChart weeks={p.weeks} S={S} />
       {p.weeks.map((w, i) => <Row key={i} title={t('Week {0}', i + 1)} subtitle={weekSummary(w, S)} accessory="chevron"
         icon={w.deload ? 'chartLineSlash' : 'chartLine'} iconTint={w.deload ? 'var(--orange)' : undefined}
         className={running && st.week === i + 1 && !st.done ? 'prog-now' : ''} onClick={() => weekSheet(id, i)} />)}

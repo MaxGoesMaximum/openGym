@@ -96,6 +96,19 @@ describe('a programme', () => {
     expect(mocks.S.programme).toBeNull()
   })
 
+  it('plots RIR and deloads without connecting weeks across an unset target', () => {
+    seed()
+    mocks.S.effort = 'rir'
+    mocks.S.programmes.P.weeks = [{ rpe: 7 }, { rpe: 8 }, {}, { rpe: 10, deload: true }]
+    render(<ProgrammeEdit />)
+    const chart = host.querySelector('.prog-effort-chart')
+    expect(chart.textContent).toContain('RIR targets by week')
+    expect(chart.querySelectorAll('g > line[stroke-width="2"]')).toHaveLength(1)
+    expect(chart.querySelectorAll('circle[r="4"]')).toHaveLength(3)
+    expect(chart.querySelectorAll('circle[r="3"]')).toHaveLength(1)
+    expect(host.textContent).toContain('RIR 0')
+  })
+
   it('changes its length with the stepper', () => {
     seed()
     render(<ProgrammeEdit />)

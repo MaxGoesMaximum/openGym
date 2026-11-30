@@ -2095,6 +2095,13 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
 .prog-pct .num{width:4ch;min-height:40px;text-align:end;background:none;border:none;outline:none;font-size:var(--fs-body);font-weight:500}
 .prog-pct i{font-style:normal;font-size:var(--fs-footnote);color:var(--label-2)}
 .lrow.prog-now .lrow-t{color:var(--acc-ink);font-weight:600}
+.prog-effort-chart{padding:12px 14px}
+.prog-effort-chart svg{display:block;width:100%;max-width:440px;color:var(--label)}
+.prog-effort-chart text{fill:currentColor;font:12px system-ui}
+.prog-deload-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--orange);margin-inline-end:6px;vertical-align:middle}
+.upper-body-volume{margin-block:12px}
+.upper-body-volume summary{cursor:pointer;font-weight:600}
+.upper-body-volume .sbar-list{margin-top:8px}
 .prog-weeks .stp{flex:none;width:136px}
 /* "Last time" / "Best set" under the plan line (#173): a button that switches between the two,
    looking like the plain line it replaced, with a small icon to say it can be tapped. */
