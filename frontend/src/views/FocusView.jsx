@@ -36,6 +36,8 @@ import { openExternal } from '../components/CustomMedia.jsx'
 import { isOn } from '../lib/modules.js'
 import CardioEffortChip from '../components/CardioEffortChip.jsx'
 import { adjustRestSheet } from '../components/RestTimer.jsx'
+import { programmeEffortText } from '../lib/programmes.js'
+import { convertExact } from '../lib/units.js'
 import { restNextLine } from '../lib/rest-next.js'
 import { setlineLastLine } from '../lib/setline-last.js'
 import { nextSetSuggestion } from '../lib/setline-rest.js'
@@ -139,7 +141,7 @@ export default function FocusView({
   const speedUnit = speedUnitOf(S)
   const entry = S.active.entries[entryIdx]
   const ex = exOr(entry.id)
-  const last = lastEntryFor(S, entry.id)
+  const last = lastEntryFor(S, entry.id, entry.rid)
   const pinnedNote = pinnedNoteFor(S, entry.id)
   const guidance = progressionGuidance(entry.plan)
   // Exercise operations use indexes, so their local-only epoch discards stale pointers instead
@@ -230,6 +232,14 @@ export default function FocusView({
     ? nextSetSuggestion(entry, timer.forSet, (w, dir) => stepLoad(w, loadStep, dir)) : null
   const suggestKey = suggestion ? `${entryIdx}:${suggestion.idx}:${timer.forSet}` : null
   const showSuggest = suggestion && keptFor !== suggestKey
+  const goal = entry.programmeGoal?.id === entry.id ? entry.programmeGoal : null
+  const workIndex = entry.sets.slice(0, setIdx).filter(row => !isWarmupRow(row)).length
+  const prescribed = !isWarmupRow(set) && goal?.targets[workIndex]
+  const targetLine = prescribed && [
+    prescribed.w > 0 ? t('{0} {1}', fmtNum(convertExact(prescribed.w, goal.unit, S.unit)), S.unit) : '',
+    prescribed.r > 0 ? t('{0} reps', fmtNum(prescribed.r)) : '',
+    programmeEffortText(live, entry, set),
+  ].filter(Boolean).join(' · ')
 
   const sideFields = side => {
     const sideSet = set.sides[side]
@@ -459,6 +469,7 @@ export default function FocusView({
             onOpen={() => effortPickerSheet('rpe', set.rpe ?? null, value => onField(setIdx, 'rpe', value), { cardio: true })} />
         </div>}
       </div>
+      {targetLine && <div className="sl-last"><strong>{t('Target: {0}', targetLine)}</strong></div>}
       {lastLine && <div className="sl-last">{lastLine}</div>}
       {recordShown && <div className="sl-pr-row"><span className="sl-pr" role="status"><Icon name="trophy" />{t('New record on set {0}', recordShown.i + 1)}</span></div>}
       <div className="sl-slot">

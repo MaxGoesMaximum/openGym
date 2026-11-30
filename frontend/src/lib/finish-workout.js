@@ -135,6 +135,7 @@ export function buildCompletedWorkout(active, { end = Date.now(), prs = [], snap
       // What the routine asked for when the session was built (session-start.js), next to the
       // target the prescription moved — how the next session tells an edited plan (#275).
       ...(entry.planned ? { planned: entry.planned } : {}),
+      ...(entry.programmeGoal?.id === entry.id ? { programmeGoal: entry.programmeGoal } : {}),
       // The superset the exercise was done in, so the history can show the pairing. Without it
       // the workout forgot at finish what it had been all session.
       ...(entry.sg ? { sg: entry.sg } : {}),
@@ -182,6 +183,7 @@ export function buildCompletedWorkout(active, { end = Date.now(), prs = [], snap
     bw: active.bw,
     entries,
     prs,
+    ...(active.programmeWeek ? { programmeWeek: active.programmeWeek } : {}),
     ...(allNoProg ? { excludeFromProgression: true } : {}),
     ...(sessionNote ? { note: sessionNote } : {}),
     // Circuits, AMRAPs, EMOMs and intervals run on the clock (lib/circuit.js runResult): rounds,

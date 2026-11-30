@@ -111,6 +111,7 @@ import { warmupModeOf, ownRowsOf } from './lib/warmup-ramp.js'
 import { useSheetKeyboard, useRevealActiveChip, tappable } from './lib/use-sheet-keyboard.js'
 import { useAutoMore } from './lib/use-auto-more.js'
 import { isFav, toggleFav, sortFavouritesFirst, sortYoursFirst } from './lib/favourites.js'
+import { captureUpperBodyWeek } from './lib/upper-body-programme.js'
 import { buildSessionEntries, buildPlannedEntry, buildSessionEntry, plannedConfigOf } from './lib/session-start.js'
 import { finishCompare, finishCardio } from './lib/finish-compare.js'
 import { nextCard } from './lib/setline-next.js'
@@ -4033,16 +4034,19 @@ function dailyCheckinSheet(routineIds, opts) {
 // so the sets ticked on it find it, and its start time, however late the phone hears of it.
 export function beginWorkout(routineIds, bw, { id = null, start = null, lead = null, lighter = null } = {}) {
   const st = S()
-  const built = buildCombinedEntries(st, routineIds)
+  const startAt = Number.isFinite(start) && start > 0 ? start : Date.now()
+  const day = id && start ? isoOf(new Date(startAt)) : todayISO()
+  const built = buildCombinedEntries(id && start ? { ...st, active: { d: day } } : st, routineIds)
   const { routineIds: rids, routines } = built
+  const programmeWeek = captureUpperBodyWeek(st, day, rids)
   // The leftovers keep their own routine's `rid`, so the history reads them back per routine;
   // the session stays today's (routineIds), so the plan and the queue count today only.
   const first = leadEntries(st, lead)
   const entries = first.length ? [...first, ...built.entries] : built.entries
-  const startAt = Number.isFinite(start) && start > 0 ? start : Date.now()
   update(s => {
     s.active = {
-      id: id || uid(), d: id && start ? isoOf(new Date(startAt)) : todayISO(), start: startAt,
+      id: id || uid(), d: day, start: startAt,
+      ...(programmeWeek ? { programmeWeek } : {}),
       // A session tracks its routines as a list; per-entry `rid` carries which one each
       // exercise came from. No top-level `excludeFromProgression` — per-entry `noProg` does it.
       routineIds: rids,

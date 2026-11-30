@@ -13,8 +13,11 @@ import { Button, NumberField, Row, Section, Stepper, Switch } from '../component
 import { effortOf, modeOf, isBw } from '../lib/history.js'
 import { exOr } from '../lib/exercises.js'
 import { weightIncrement } from '../lib/progression.js'
+import { isOn } from '../lib/modules.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
-import { upperBodyWeek, previewExerciseWeight } from '../lib/upper-body-programme.js'
+import {
+  upperBodyWeek, previewExerciseWeight, upperBodyReview, upperBodyRun, upperBodyStrength, upperBodyVolumeChange,
+} from '../lib/upper-body-programme.js'
 import { REST } from '../lib/rotation.js'
 import { starterProgrammeOptions, buildStarterProgramme } from '../lib/starter.js'
 import { exView, viewTarget, exUnitOf } from '../lib/ex-unit.js'
@@ -265,19 +268,22 @@ function PctField({ pct, onChange, label }) {
 }
 const weekSheet = (id, index) => useUI.getState().openSheet(close => <WeekSheet id={id} index={index} close={close} />)
 
-function UpperBodyPreview({ S, programme, edit, running }) {
+function UpperBodyPreview({ S, programme, edit, running, enableEffort }) {
   const [selected, setSelected] = useState(0)
   const index = Math.min(selected, programme.weeks.length - 1)
   const week = programme.weeks[index]
   const { sessions, volume } = upperBodyWeek(S, programme, index)
   const move = (id, from, to) => edit(current => {
-    const days = { ...current.days, [from]: current.days[from].filter(rid => rid !== id) }
+    const days = { ...current.days, [from]: (current.days?.[from] || []).filter(rid => rid !== id) }
     days[to] = [...new Set([...(days[to] || []), id])]
     return { ...current, days }
   })
 
-  return <section className="card">
+  return <section className="card upper-programme">
     <h2>{t('Upper-body programme preview')}</h2>
+    {isOn(S, 'effort') && effortOf(S) === 'none' && <Button size="sm" variant="tinted" onClick={enableEffort}>
+      {t('Enable RIR logging')}
+    </Button>}
     <p className="small dim">{t('Choose the muscles to prioritize in your weekly review.')}</p>
     <div className="mchips">
       {UPPER_BODY_MUSCLES.map(muscle => {
@@ -318,6 +324,110 @@ function UpperBodyPreview({ S, programme, edit, running }) {
   </section>
 }
 
+const setNumber = value => fmtNum(Math.round((value || 0) * 10) / 10)
+
+function UpperBodyReview({ S, programme, status, edit }) {
+  const all = (S.workouts || []).filter(w => w.programmeWeek?.id === programme.id)
+  const latest = all.reduce((last, workout) => !last || workout.start > last.start ? workout : last, null)
+  const run = status ? upperBodyRun(status.run) : latest?.programmeWeek.run
+  const history = all.filter(w => w.programmeWeek.run === run)
+  const latestIndex = Math.max(0, ...history.map(w => w.programmeWeek.index))
+  const maxIndex = status ? status.week - 1 : latestIndex
+  const [picked, setPicked] = useState(null)
+  const [feedback, setFeedback] = useState('0')
+  const [muscle, setMuscle] = useState('')
+  const [targetWeek, setTargetWeek] = useState(null)
+  if (!run) return null
+  const index = Math.min(maxIndex, picked ?? Math.max(0, maxIndex - (status && !status.done ? 1 : 0)))
+  const { plan, captured, volume, done, working, effort } = upperBodyReview(S, programme, index, history)
+  const strength = upperBodyStrength(S, history, plan.sessions, index)
+  const future = status && !status.done ? programme.weeks.flatMap((week, i) => i > maxIndex && !week.deload ? [i] : []) : []
+  const futureIndex = future.includes(targetWeek) ? targetWeek : future[0]
+  const priority = programme.priorities.includes(muscle) ? muscle : programme.priorities[0]
+  const delta = Number(feedback)
+  const proposal = priority && upperBodyVolumeChange(S, programme, futureIndex, priority, delta)
+  const effortAverage = key => effort.reduce((sum, item) => sum + item[key], 0) / effort.length
+  const effortDisplay = key => {
+    const value = effortAverage(key)
+    return effortOf(S) === 'rpe' ? `RPE ${setNumber(10 - value)}` : `RIR ${setNumber(value)}`
+  }
+  const confirm = () => {
+    if (!proposal) return
+    const name = exerciseNameText(exOr(proposal.id))
+    confirmSheet({
+      title: t('Change week {0}?', futureIndex + 1),
+      message: t('{0}: {1} → {2} work sets', name, proposal.before, proposal.after),
+      confirmText: t('Apply change'),
+      onConfirm: () => {
+        edit((current, state) => {
+          const now = programmeStatus(state)
+          if (!now?.current || upperBodyRun(now.run) !== run || now.week - 1 >= futureIndex) return current
+          const next = upperBodyVolumeChange(state, current, futureIndex, priority, delta)
+          if (!next || next.id !== proposal.id || next.routine !== proposal.routine || next.before !== proposal.before) return current
+          const key = `${next.routine}:${next.id}`
+          const week = current.weeks[futureIndex]
+          const previous = week.t?.[key] || week.t?.[next.id] || {}
+          return { ...current, weeks: current.weeks.map((item, i) => i === futureIndex
+            ? { ...item, t: { ...item.t, [key]: { ...previous, sets: next.after } } }
+            : item) }
+        })
+        setFeedback('0')
+      },
+    })
+  }
+
+  return <section className="card upper-programme">
+    <h2>{t('Upper-body weekly review')}</h2>
+    <label className="row between">{t('Review week')}
+      <select className="input" value={index} onChange={event => setPicked(Number(event.target.value))}>
+        {Array.from({ length: maxIndex + 1 }, (_, i) => <option key={i} value={i}>{t('Week {0}', i + 1)}</option>)}
+      </select>
+    </label>
+    <p>{t('{0} of {1} planned sessions logged', done, plan.sessions.length)}</p>
+    {!captured && <p className="small dim">{t('No workout plan was captured for this week. Planned figures use your current schedule.')}</p>}
+    <dl>{UPPER_BODY_MUSCLES.map(m => <div key={m} className="row between">
+      <dt>{t(MUSCLE_NAME[m])}</dt><dd>{t('{0} of {1} planned sets', setNumber(volume[m]), setNumber(plan.volume[m]))}</dd>
+    </div>)}</dl>
+    <h3>{t('Training effort')}</h3>
+    <p>{t('{0} of {1} work sets rated', effort.length, working)}</p>
+    {effort.length > 0 && <p>{t('Average logged {0} · target {1}', effortDisplay('actual'), effortDisplay('target'))}</p>}
+    <h3>{t('Strength anchors')}</h3>
+    {strength.map(({ id, routine, unit, points }, position) => <details key={`${routine}:${position}`}>
+      <summary>{exerciseNameText(exOr(id))}</summary>
+      {points.length ? <ul className="small">{points.map(([week, point]) => <li key={week}>
+        {t('Week {0}', week + 1)} · {point.w > 0
+          ? `${fmtNum(point.w)} ${unit} × ${point.r}` : t('{0} reps', point.r)}
+        {point.est != null && <> · {t('Estimated 1RM')} {setNumber(point.est)} {unit}</>}
+      </li>)}</ul> : <p className="small dim">{t('No comparable work sets logged yet.')}</p>}
+    </details>)}
+    {future.length > 0 && priority && <>
+      <h3>{t('Next week’s volume')}</h3>
+      <label className="row between">{t('How did your training volume feel?')}
+        <select className="input" value={feedback} onChange={event => setFeedback(event.target.value)}>
+          <option value="0">{t('Keep the current plan')}</option>
+          <option value="1">{t('I want more volume')}</option>
+          <option value="-1">{t('The volume felt too hard')}</option>
+        </select>
+      </label>
+      {delta !== 0 && <>
+        <label className="row between">{t('Priority muscle')}
+          <select className="input" value={priority} onChange={event => setMuscle(event.target.value)}>
+            {programme.priorities.map(m => <option key={m} value={m}>{t(MUSCLE_NAME[m])}</option>)}
+          </select>
+        </label>
+        <label className="row between">{t('Adjust week')}
+          <select className="input" value={futureIndex} onChange={event => setTargetWeek(Number(event.target.value))}>
+            {future.map(i => <option key={i} value={i}>{t('Week {0}', i + 1)}</option>)}
+          </select>
+        </label>
+        {proposal
+          ? <Button variant="tinted" onClick={confirm}>{t('{0}: {1} → {2} work sets', exerciseNameText(exOr(proposal.id)), proposal.before, proposal.after)}</Button>
+          : <p className="small dim">{t('No matching exercise can change by one set this week.')}</p>}
+      </>}
+    </>}
+  </section>
+}
+
 export function ProgrammeEdit() {
   const nav = useNavigate()
   const { id } = useParams()
@@ -329,7 +439,7 @@ export function ProgrammeEdit() {
   </div><div className="empty">{t('This programme is gone.')}</div></div>
   const st = programmeStatus(S)
   const running = st?.programme.id === id
-  const edit = fn => update(s => { const cur = programmeById(s, id); if (cur) saveProgramme(s, fn(cur)) })
+  const edit = fn => update(s => { const cur = programmeById(s, id); if (cur) { const next = fn(cur, s); if (next !== cur) saveProgramme(s, next) } })
   const summary = scheduleSummary(S, p)
   const remove = () => confirmSheet({
     title: t('Delete “{0}”?', p.name || t('Programme')),
@@ -358,7 +468,10 @@ export function ProgrammeEdit() {
       <Row icon="download" title={t('Use my current plan')} subtitle={t('The schedule in your plan right now becomes this programme’s.')}
         onClick={() => edit(cur => { const { days, sequence, ...rest } = cur; return { ...rest, ...currentSchedule(S) } })} />
     </div>
-    {p.upperBody && <UpperBodyPreview S={S} programme={p} edit={edit} running={running} />}
+    {p.upperBody && <>
+      <UpperBodyPreview S={S} programme={p} edit={edit} running={running} enableEffort={() => update(s => { s.effort = 'rir' })} />
+      <UpperBodyReview S={S} programme={p} status={running ? st : null} edit={edit} />
+    </>}
     <Section title={t('Weeks')} footer={t('The week is the calendar week: week 1 is the one you start in. A pause holds it.')}>
       <WeeklyEffortChart weeks={p.weeks} S={S} />
       {p.weeks.map((w, i) => <Row key={i} title={t('Week {0}', i + 1)} subtitle={weekSummary(w, S)} accessory="chevron"

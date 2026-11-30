@@ -2102,6 +2102,13 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
 .upper-body-volume{margin-block:12px}
 .upper-body-volume summary{cursor:pointer;font-weight:600}
 .upper-body-volume .sbar-list{margin-top:8px}
+.upper-programme > .row{flex-wrap:wrap;gap:8px;margin-block:10px}
+.upper-programme select{width:auto;max-width:100%}
+.upper-programme details{margin-block:8px}
+.upper-programme summary{cursor:pointer}
+.upper-programme dl,.upper-body-volume dl{margin-block:12px}
+.upper-programme dl > div,.upper-body-volume dl > div{gap:8px;margin-block:6px}
+.upper-programme dd,.upper-body-volume dd{margin-inline-start:0;text-align:end;color:var(--label-2)}
 .prog-weeks .stp{flex:none;width:136px}
 /* "Last time" / "Best set" under the plan line (#173): a button that switches between the two,
    looking like the plain line it replaced, with a small icon to say it can be tapped. */

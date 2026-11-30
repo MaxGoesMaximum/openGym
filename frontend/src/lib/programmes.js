@@ -29,7 +29,8 @@
 // "Your last session" would have opened with, and the reps are the routine's. An RPE target is
 // shown with it and leaves the weight to the policy. A deload week without a %1RM takes the policy's
 // weight down by the usual deload factor, and none of its sessions count for progression.
-import { isoOf, todayISO, uid, weekKey, MONDAY, SUNDAY } from './format.js'
+import { isWarmupRow } from './workout-model.js'
+import { fmtNum, isoOf, todayISO, uid, weekKey, MONDAY, SUNDAY } from './format.js'
 import { queueOf } from './queue.js'
 import { REST, saveRotation, startPass, stopPass, chooseFixedWeek } from './rotation.js'
 import { best1RM } from './onerm.js'
@@ -257,7 +258,7 @@ export function startProgramme(s, id, today = todayISO(), now = Date.now(), { cy
   if (s.programme) endProgramme(s, today)
   const saved = snapshot(s)
   applySchedule(s, p, today, now)
-  s.programme = { id, startedOn: today, cycle, bump, saved }
+  s.programme = { id, startedOn: today, cycle, bump, saved, ...(p.upperBody ? { runId: uid() } : {}) }
   return true
 }
 
@@ -331,7 +332,7 @@ export function programmeSlot(S, rid, exId, iso = todayISO()) {
   const rpe = own.rpe != null ? own.rpe : w.rpe != null ? w.rpe : null
   const deload = w.deload === true
   const sets = deload ? null : own.sets
-  if (pct == null && rpe == null && sets == null && !deload) return null
+  if (pct == null && rpe == null && sets == null && !deload && !st.programme.upperBody) return null
   const bump = Number(S.programme?.bump) || 0
   return {
     ...(pct != null ? { pct: Math.min(PCT_MAX, pct + bump) } : {}),
@@ -362,6 +363,15 @@ export function pctWeight(S, exId, pct, { step = 2.5, owned = null, floor = 0 } 
 
 /** The RPE as the profile logs effort: "RPE 8", or "RIR 2" for a profile that logs reps in reserve. */
 export const rpeAs = (rpe, effort) => (effort === 'rir' ? { k: 'RIR', v: Math.max(0, 10 - rpe) } : { k: 'RPE', v: rpe })
+
+/** Programme effort shown by the workout and native surfaces, in the chosen scale. */
+export function programmeEffortText(S, entry, row) {
+  const goal = entry?.programmeGoal
+  if (!row || isWarmupRow(row) || goal?.id !== entry?.id || goal?.rpe == null) return ''
+  const scale = S?.effort === 'rpe' ? 'rpe' : 'rir'
+  const { k, v } = rpeAs(goal.rpe, scale)
+  return `${k} ${fmtNum(v)}`
+}
 
 /* ------------------------------- for a shared plan file ------------------------------- */
 

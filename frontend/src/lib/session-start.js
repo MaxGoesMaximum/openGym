@@ -224,15 +224,17 @@ export function programmePlan(st, cfg, plan, slot, step) {
     const base = plan.weight ?? cfg.weight
     if (base > 0) weight = deloadTo(base, step, DELOAD_FACTOR)
   }
-  const why = [slot.pct != null && weight != null ? 'Week {0} of {1}: {2}% of your best 1RM' : slot.deload ? 'Week {0} of {1}: deload week' : 'Week {0} of {1}',
+  const why = slot.upperBody && slot.pct == null && !slot.deload && plan.why ? plan.why : [slot.pct != null && weight != null ? 'Week {0} of {1}: {2}% of your best 1RM' : slot.deload ? 'Week {0} of {1}: deload week' : 'Week {0} of {1}',
     slot.week, slot.weeks, slot.pct]
   return {
     ...(slot.upperBody && slot.pct == null ? plan : {}),
+    ...(slot.upperBody && plan.policy === 'double' && plan.kind === 'first' && cfg.repsMin > 0
+      ? { reps: cfg.repsMin } : {}),
     policy: plan.policy, kind: 'programme', why,
     ...(slot.sets != null ? { sets: slot.sets } : {}),
     // Without a weight of its own the policy's stands, so the weight still moves as it would have.
     ...(weight != null ? { weight } : plan.weight != null ? { weight: plan.weight } : {}),
-    prog: { week: slot.week, weeks: slot.weeks, ...(slot.pct != null ? { pct: slot.pct } : {}), ...(slot.rpe != null ? { rpe: slot.rpe } : {}), ...(slot.deload ? { deload: true } : {}) },
+    prog: { week: slot.week, weeks: slot.weeks, ...(slot.upperBody ? { upperBody: true } : {}), ...(slot.pct != null ? { pct: slot.pct } : {}), ...(slot.rpe != null ? { rpe: slot.rpe } : {}), ...(slot.deload ? { deload: true } : {}) },
   }
 }
 
@@ -313,6 +315,11 @@ export function buildSessionEntries(st, r) {
   })
   // The rows a coach or planner set for this routine on this day (#972, lib/session-targets.js),
   // in place of the prescription's; the routine and its targets stay what they built.
-  return withSessionTarget(st, r, entries, st?.active?.d || todayISO(), TARGET_HELPERS)
+  return withSessionTarget(st, r, entries, st?.active?.d || todayISO(), TARGET_HELPERS).map(entry => {
+    if (!entry.plan?.prog?.upperBody) return entry
+    const { rpe } = entry.plan.prog
+    const targets = entry.sets.filter(row => !isWarmupRow(row)).map(row => ({ w: row.w, r: row.r }))
+    return { ...entry, programmeGoal: { id: entry.id, rpe, unit: st.unit || 'kg', targets } }
+  })
 }
 const TARGET_HELPERS = { modeOf, isPerSide }

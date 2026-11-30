@@ -31,6 +31,8 @@ import { offeredMonth, monthLabel } from '../lib/month-story.js'
 import { streakInfo } from '../lib/streak.js'
 import { reportSheet } from '../components/ReportSheet.jsx'
 import { muscleTargetsSheet } from '../components/WeeklySets.jsx'
+import { upperBodyWeek } from '../lib/upper-body-programme.js'
+import { UPPER_BODY_MUSCLES, programmeStatus } from '../lib/programmes.js'
 import { TARGET_MUSCLES, targetOf, statusOf } from '../lib/muscle-targets.js'
 import { BarRow, StackBar, ChartLegend } from '../components/StatBars.jsx'
 import { StrengthLevelsCard } from '../components/StrengthLevel.jsx'
@@ -213,20 +215,33 @@ const UPPER_BODY_GROUPS = [
   })),
 ]
 
-function UpperBodyVolume({ load, weeks }) {
+function UpperBodyVolume({ load, weeks, comparison, planned, onPhotos, onMeasurements }) {
   const groups = UPPER_BODY_GROUPS.map(group => ({
     ...group, value: round1(group.muscles.reduce((sum, muscle) => sum + (load[muscle] || 0), 0) / weeks),
   }))
   const max = Math.max(...groups.map(group => group.value))
-  if (!max) return null
+  if (!max && !UPPER_BODY_MUSCLES.some(muscle => comparison?.[muscle] > 0)) return null
 
   return <details className="upper-body-volume">
     <summary>{t('Upper-body volume')}</summary>
     <p className="small dim">{t('Weighted sets per week. One set can contribute to several muscles.')}</p>
     <div className="sbar-list">
       {groups.map(group => <BarRow key={group.key} label={group.label()}
-        value={fmtNum(group.value)} fill={group.value / max} />)}
+        value={fmtNum(group.value)} fill={max ? group.value / max : 0} />)}
     </div>
+    <dl>{UPPER_BODY_MUSCLES.map(muscle => {
+      const value = fmtNum(round1((load[muscle] || 0) / weeks))
+      return <div key={muscle} className="row between">
+        <dt>{t(MUSCLE_NAME[muscle])}</dt>
+        <dd>{comparison
+          ? t('{0} of {1} planned sets', value, fmtNum(round1(comparison[muscle])))
+          : t(planned ? '{0} planned sets' : '{0} completed sets', value)}</dd>
+      </div>
+    })}</dl>
+    {onPhotos && <div className="row">
+      <Button size="sm" variant="ghost" onClick={onPhotos}>{t('Progress photos')}</Button>
+      <Button size="sm" variant="ghost" onClick={onMeasurements}>{t('Body measurements')}</Button>
+    </div>}
   </details>
 }
 
@@ -280,7 +295,10 @@ function MusclesCard({ S, planFocus = false }) {
   const rated = inWin.some(w => w.entries.some(e => e.sets.some(s => s.done && isHardSet(s))))
   const on = !planned && !weekly && hard && rated
   const done = loadOfWorkouts(inWin, on ? isHardSet : null)
-  const plan = loadOfWeeklyPlan(S)
+  const block = programmeStatus(S)
+  const plan = block?.current && block.programme.upperBody
+    ? upperBodyWeek(S, block.programme, block.week - 1).volume
+    : loadOfWeeklyPlan(S)
   const hasPlan = Object.values(plan).some(v => v > 0)
   const weeks = weekly ? 1 : weeksIn(win, inWin, now)
   const tickOn = !planned && weekly && weekOffset === 0 && hasPlan
@@ -359,7 +377,10 @@ function MusclesCard({ S, planFocus = false }) {
             <Button size="sm" variant="ghost" icon="slider" onClick={muscleTargetsSheet}>{t('Ranges')}</Button>
           </div>
         </>}
-      {!sel && <UpperBodyVolume load={planned ? plan : done} weeks={planned ? 1 : weeks} />}
+      {!sel && <UpperBodyVolume load={planned ? plan : done} weeks={planned ? 1 : weeks}
+        comparison={tickOn ? plan : null} planned={planned}
+        onPhotos={isOn(S, 'body') ? () => nav('/progress-photos') : undefined}
+        onMeasurements={() => nav('/measurements')} />}
       {!sel && missed.length > 0 && inWin.length > 0 && <>
         {/* Folded to one line with its count, the chips a tap away; a chip opens the exercises
             for that muscle (#553). A muscle on a row above is not repeated here. */}

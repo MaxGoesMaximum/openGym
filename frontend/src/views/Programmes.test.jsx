@@ -109,6 +109,29 @@ describe('a programme', () => {
     expect(host.textContent).toContain('RIR 0')
   })
 
+  it('previews the upper-body block and only changes a future week after confirmation', () => {
+    seed()
+    mocks.S.programmes.P = {
+      ...mocks.S.programmes.P, upperBody: true, priorities: ['chest'],
+      days: { 1: ['r1'] }, weeks: [{ rpe: 7 }, { rpe: 8 }, { rpe: 6, deload: true }],
+    }
+    render(<ProgrammeEdit />)
+    expect(host.textContent).toContain('Upper-body programme preview')
+    click(button('Start programme'))
+    act(() => mocks.confirm.onConfirm())
+    render(<ProgrammeEdit />)
+    expect(host.textContent).toContain('0 of 1 planned sessions logged')
+
+    const select = [...host.querySelectorAll('select')].find(el => el.options[0]?.textContent === 'Keep the current plan')
+    act(() => { select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    click(button('3 → 4 work sets'))
+    expect(mocks.S.programmes.P.weeks[1].t).toBeUndefined()
+    act(() => mocks.confirm.onConfirm())
+    expect(mocks.S.programmes.P.weeks[1].t).toEqual({ 'r1:0025': { sets: 4 } })
+    expect(mocks.S.programmes.P.weeks[0]).toEqual({ rpe: 7 })
+    expect(mocks.S.programmes.P.weeks[2]).toEqual({ rpe: 6, deload: true })
+  })
+
   it('changes its length with the stepper', () => {
     seed()
     render(<ProgrammeEdit />)
