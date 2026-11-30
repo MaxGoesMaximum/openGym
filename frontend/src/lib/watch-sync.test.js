@@ -38,6 +38,15 @@ describe('the snapshot', () => {
     expect(JSON.stringify(snap)).not.toMatch(/\.(gif|webp|png|jpg|mp4)|media|img/i)
   })
 
+  it('sends an optional effort target for programme entries without changing their set payload', () => {
+    const S = state({ effort: 'rir' })
+    S.active.entries[0].programmeGoal = { id: '0025', rpe: 8 }
+    const [programme, ordinary] = buildSnapshot(S).active.entries
+    expect(programme.effortTarget).toBe('RIR 2')
+    expect(programme.sets[1]).toMatchObject({ w: 60, r: 8, done: false })
+    expect(ordinary).not.toHaveProperty('effortTarget')
+  })
+
   it('says there is no workout when none runs, and no rest when it is paused or over', () => {
     expect(buildSnapshot({ unit: 'kg' })).toEqual({ v: SNAPSHOT_VERSION, unit: 'kg', restSec: 0, active: null, ready: null })
     expect(buildSnapshot(state(), { timer: { endsAt: 5, paused: true } }).active.rest).toBeNull()

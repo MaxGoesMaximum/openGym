@@ -47,6 +47,17 @@ describe('buildLiveActivity', () => {
     expect(live.state.cur.exName).toBe('Barbell Bench Press')
     expect(live.state).toMatchObject({ done: 1, total: 4, restEndsAt: null, restLeft: null })
   })
+  it('adds programme effort to work sets while keeping warm-ups distinct', () => {
+    const active = { ...A, entries: [entry('0025', [set({ phase: 'warmup' }), set()], {
+      programmeGoal: { id: '0025', rpe: 8 },
+    })] }
+    const live = L.buildLiveActivity(S(active, { effort: 'rir' })).state
+    expect(live.cur.setLine).not.toContain('RIR')
+    expect(live.ahead.map(item => item.setLine)).toContain('Set 1 of 1 · RIR 2')
+    const rpe = L.buildLiveActivity(S(active, { effort: 'rpe' })).state
+    expect(rpe.ahead.map(item => item.setLine)).toContain('Set 1 of 1 · RPE 8')
+  })
+
   it('carries the rest: its end while it runs, what is left while paused, nothing once over', () => {
     expect(L.buildLiveActivity(S(A), { endsAt: 5000, total: 90, left: 40 }).state).toMatchObject({ restEndsAt: 5000, restTotal: 90, restLeft: null })
     expect(L.buildLiveActivity(S(A), { endsAt: 5000, total: 90, left: 40, paused: true }).state).toMatchObject({ restEndsAt: null, restLeft: 40 })

@@ -37,6 +37,7 @@ import { stripBidi } from './bidi.js'
 import { MOBILE, nativePlatform } from './mobile.js'
 import { EXIDX, imgSrc, figureOf } from './exercises.js'
 import { t } from './i18n.js'
+import { programmeEffortText } from './programmes.js'
 import { exerciseNameText, fmtNum } from './format.js'
 import { setLabel, supersetUnits, fmtSec, fmtMetres } from './history.js'
 import { viewRow, exUnitTag, exUnitOf } from './ex-unit.js'
@@ -134,6 +135,8 @@ function setView (S, A, { entryIdx, setIdx, restAfter, unit }, needs = null, wit
   const work = (e.sets || []).filter(x => !isWarmupRow(x))
   const warmup = !!isWarmupRow(s)
   const n = warmup ? (e.sets || []).filter(isWarmupRow).indexOf(s) + 1 : work.indexOf(s) + 1
+  const effort = programmeEffortText(S, e, s)
+  const setLine = warmup ? t('Warm-up') + ' ' + n : t('Set {0} of {1}', n, work.length)
   let label = ''
   // An exercise in a weight unit of its own (#657) reads in it, and says which.
   try { label = stripBidi(setLabel(e.id, viewRow(S, e.id, s), target, speedUnitOf(S))) + exUnitTag(S, e.id) } catch { label = '' }
@@ -144,7 +147,7 @@ function setView (S, A, { entryIdx, setIdx, restAfter, unit }, needs = null, wit
     // Cased as the workout screen shows it: the stored names are lower-case and only CSS title-cases
     // them in the app, which the Lock Screen never sees (Discord).
     exName: clip(EXIDX[e.id] ? exerciseNameText(EXIDX[e.id]) : String(target.name || e.name || e.id), 60),
-    setLine: clip(warmup ? t('Warm-up') + ' ' + n : t('Set {0} of {1}', n, work.length), 40),
+    setLine: clip([setLine, effort].filter(Boolean).join(' · '), 40),
     target: clip(label, 60),
     restAfter: Math.max(0, Math.min(3600, Math.round(num(restAfter) || 0))),
     // The superset unit's first entry: Next exercise moves on to the next set with another one.

@@ -45,6 +45,7 @@ import { isWarmupRow, isSideSet, syncSideAggregate } from './workout-model.js'
 import { bestSetFor } from './exercise-history.js'
 import { weightIncrement } from './progression.js'
 import { sessionHistory } from './backfill.js'
+import { programmeEffortText } from './programmes.js'
 import { buildCombinedEntries, deriveSessionName } from './session-merge.js'
 import { todayISO, exerciseNameText } from './format.js'
 import { sanitizeHr } from './heart-rate.js'
@@ -349,6 +350,7 @@ function watchEntry (stored, H, S) {
   const stBest = S ? bestFor(S, e.id, mode) : null
   const best = stBest && own && stBest.w != null ? { ...stBest, w: shownWeight(S, e.id, stBest.w) } : stBest
   const V = own ? exView(S, e.id) : S
+  const effortTarget = programmeEffortText(S, e, e.sets?.find(row => !isWarmupRow(row)))
   return {
     // A string always: the watch reads the whole snapshot or nothing (WatchCore Model.swift), and
     // one id that came in as a number (an import) would leave it with nothing at all.
@@ -361,6 +363,7 @@ function watchEntry (stored, H, S) {
     ...(mode === 'distance' ? { track: 'distance' } : {}),
     restSec: num(target.restSec),
     last,
+    ...(effortTarget ? { effortTarget } : {}),
     sets: (e.sets || []).map(watchSet),
     ...(isBw(cfg) ? { bodyweight: true } : {}),
     ...(isPerSide(cfg) ? { perSide: true } : {}),
@@ -385,7 +388,7 @@ export function buildReady (S, today = todayISO()) {
   // One routine that cannot be built is left out, not the whole list with it.
   const session = ids => {
     try {
-      const { entries, routineIds, routines } = buildCombinedEntries(S, ids)
+      const { entries, routineIds, routines } = buildCombinedEntries({ ...S, active: { ...S.active, d: today } }, ids)
       if (!routines.length) return null
       const healthType = plannedType(entries)
       return {

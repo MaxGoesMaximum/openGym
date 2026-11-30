@@ -136,7 +136,8 @@ struct SetPanel: View {
     /// second line for a long name. The set's place line, the boxes and the button always do.
     private func room(_ entry: Entry, ref: SetRef, row: SetRow, fixing: Bool, height: CGFloat) -> (partner: Bool, last: Bool, twoLines: Bool) {
         guard !typeSize.isAccessibilitySize else { return (false, false, false) }
-        var spare = height - 146
+        let effort = !fixing && !row.warmup && !entry.isCardio && entry.effortTarget != nil
+        var spare = height - (effort ? 160 : 146)
         let partner = partnerNames(ref.entry) != nil && spare >= 15
         if partner { spare -= 15 }
         let hasLast = !fixing && !row.warmup && store.show.showLast && !(entry.last ?? "").isEmpty
@@ -162,6 +163,9 @@ struct SetPanel: View {
             if let band = row.band, !band.isEmpty { Tag(text: Text(verbatim: band), color: Theme.yellow) }
             if !fixing, side == "L" { Tag(text: Text("Left"), color: Theme.teal) }
             if !fixing, side == "R" { Tag(text: Text("Right"), color: Theme.teal) }
+            if !fixing, !row.warmup, !entry.isCardio, let effort = entry.effortTarget {
+                Tag(text: Text(verbatim: effort), color: store.accent)
+            }
             if fixing { Tag(text: Text("Done"), color: store.accent) }
             if let partner = partner, !fixing {
                 Label { Text(verbatim: partner) } icon: { Image(systemName: "link") }

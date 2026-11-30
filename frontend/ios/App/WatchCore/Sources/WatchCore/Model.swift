@@ -89,6 +89,8 @@ struct Entry: Codable, Equatable {
     var mode: String
     var restSec: Double?
     var last: String?
+    /// The programme's intended effort, localized by the phone. Older snapshots omit it.
+    var effortTarget: String? = nil
     var sets: [SetRow]
     /// No load of its own: `w` is added weight, shown only when there is some.
     var bodyweight: Bool?
