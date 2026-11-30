@@ -205,9 +205,10 @@ export default function FocusView({
     return () => document.body.classList.remove('sl-focus-rest')
   }, [resting])
   // "Next: 77.5 kg × 8": the exercise's name only when the next set is another exercise's.
-  const restFull = resting ? restNextLine(live, timer.forIdx) : ''
-  const ownName = exerciseNameText(ex)
-  const restLine = restFull.startsWith(ownName + ', ') ? restFull.slice(ownName.length + 2) : restFull
+  const restLine = resting ? restNextLine(live, timer.forIdx, {
+    switchSet: timer.kind === 'switch' ? timer.forSet : undefined,
+    omitExercise: entry.id,
+  }) : ''
   // The tick springs back once on Log set; the class comes off again so a later log replays it.
   const [ticked, setTicked] = useState(0)
   const tickTimer = useRef(null)

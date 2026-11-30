@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
+import { restNextLine } from '../lib/rest-next.js'
 import { REST_MAX } from '../lib/duration.js'
 import { durationSheet } from './DurationWheel.jsx'
 import { Button } from './ui.jsx'
@@ -92,21 +93,25 @@ function AutoRow({ paused, restart = true }) {
   )
 }
 
-export default function RestTimer() {
+export default function RestTimer({ S }) {
   const timer = useUI(s => s.timer)
   const work = useUI(s => s.work)
   const countIn = useUI(s => s.countIn)
   const autoSay = useUI(s => s.autoSay)
   const { addRest, skipRest, pauseRest, resumeRest, finishWorkEarly, stopWork, goNow, stopAuto } = useUI()
   const on = countIn || work || timer
+  const next = !countIn && !work && timer && !timer.autoNext
+    ? restNextLine(S, timer.forIdx, { switchSet: timer.kind === 'switch' ? timer.forSet : undefined })
+    : ''
   const actsRef = useRef(null)
   const skipFits = useSkipFits(actsRef, [!!timer && !work, t('Skip'), t('Dismiss')])
   // The page keeps room at its bottom for the bar (index.css body.resting), so the last set and
   // the Finish button can scroll clear of it.
   useEffect(() => {
     document.body.classList.toggle('resting', !!on)
-    return () => document.body.classList.remove('resting')
-  }, [!!on])
+    document.body.classList.toggle('rest-preview', !!next)
+    return () => document.body.classList.remove('resting', 'rest-preview')
+  }, [!!on, !!next])
   // The count-in's "3", "2", "1", "Go!", read out politely. Always in the page, in the same place,
   // so it is not a new region each time the bar changes from count-in to hold (a screen reader
   // reads a region that changes, not one that arrives with its words already in it).
@@ -161,7 +166,7 @@ export default function RestTimer() {
   // rest's own buttons (which keep their places: Pause, +15 s and Skip are the chain's for a rest).
   const autoNext = !timer.ready && timer.autoNext
   return <>{say}
-    <div id="timer" data-tour="rest" style={{ '--rest-p': pct / 100 }} className={'rest' + (timer.paused ? ' paused' : '') + (timer.kind === 'switch' ? ' switch' : '') + (timer.ready ? ' ready' : '') + (autoNext ? ' auto' : '')}>
+    <div id="timer" data-tour="rest" style={{ '--rest-p': pct / 100 }} className={'rest' + (timer.paused ? ' paused' : '') + (timer.kind === 'switch' ? ' switch' : '') + (timer.ready ? ' ready' : '') + (autoNext ? ' auto' : '') + (next ? ' preview' : '')}>
       <div className="bar" aria-hidden="true"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
       <SeasonDeco spot="rest-timer" workout />
       <button type="button" className="tclock" onClick={adjustRestSheet}
@@ -186,6 +191,7 @@ export default function RestTimer() {
           <span className="skip-probe" aria-hidden="true"><span>{t('Skip')}</span><span>{t('Dismiss')}</span></span>
         </button>
       </div>
+      {next && <div className="rest-up" title={next}>{t('Next')}: <bdi>{next}</bdi></div>}
       {autoNext && (
         <div className="autorow next">
           <span className="up">{t('Up next: {0}, starts by itself', autoNext)}</span>

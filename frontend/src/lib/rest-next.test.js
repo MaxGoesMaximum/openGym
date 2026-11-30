@@ -22,6 +22,23 @@ describe('the next set, in a line', () => {
     expect(restNextLine(S([{ id: 'x6', n: 'Row', target: { mode: 'reps' }, sets: [{ w: 135, r: 10, done: false }] }], { unit: 'lb' }), 0)).toBe('Row, 135 lb × 10')
   })
 
+  it('previews the unfinished side using its own numbers during a switch', () => {
+    const lunge = { id: 'lunge', n: 'Lunge', target: { mode: 'reps' }, sets: [
+      { sides: { L: { w: 20, r: 10, done: true }, R: { w: 17.5, r: 8, done: false } } },
+    ] }
+    expect(restNextLine(S([lunge]), 0, { switchSet: 0 })).toBe('Lunge, Right, 17.5 kg × 8')
+    expect(restNextLine(S([lunge]), 0, { switchSet: 0, omitExercise: 'lunge' })).toBe('Right, 17.5 kg × 8')
+  })
+
+  it('shows the remaining timed side and the distance of a carry', () => {
+    const plank = { id: 'plank', n: 'Side plank', target: { mode: 'time' }, sets: [
+      { side: 'L', sec: 35, done: true }, { side: 'R', sec: 40, done: false },
+    ] }
+    const carry = { id: 'carry', n: 'Carry', target: { mode: 'distance' }, sets: [{ w: 24, m: 40 }] }
+    expect(restNextLine(S([plank, carry]), 0, { switchSet: 0 })).toBe('Side plank, Right, 40 s')
+    expect(restNextLine(S([carry]), 0)).toBe('Carry, 24 kg, 40 m')
+  })
+
   it('moves on to the next exercise once this one is done, and says nothing when all is done', () => {
     const done = { ...bench, sets: bench.sets.map(s => ({ ...s, done: true })) }
     const row = { id: 'x7', n: 'Row', target: { mode: 'reps' }, sets: [{ w: 50, r: 12, done: false }] }

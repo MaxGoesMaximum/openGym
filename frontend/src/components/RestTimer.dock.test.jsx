@@ -57,6 +57,20 @@ describe('the docked rest bar', () => {
     expect(bar.querySelector('.tclock').getAttribute('aria-label')).toBe('1:30. Change the time left')
   })
 
+  it('shows the upcoming set through Ready and removes the preview when set work is done', () => {
+    const next = { w: 45, r: 8 }
+    const S = { unit: 'kg', active: { cur: 0, entries: [{ id: 'row', n: 'Row', sets: [next] }] } }
+    act(() => useUI.getState().startRest(1, 0))
+    act(() => root.render(<RestTimer S={S} />))
+    expect(host.querySelector('.rest-up').textContent).toBe('Next: Row, 45 kg × 8')
+    act(() => vi.advanceTimersByTime(1000))
+    expect(host.querySelector('#timer').classList.contains('ready')).toBe(true)
+    expect(host.querySelector('.rest-up')).not.toBeNull()
+    next.done = true
+    act(() => root.render(<RestTimer S={S} />))
+    expect(host.querySelector('.rest-up')).toBeNull()
+  })
+
   // QA 10-05: Ready used to drop the pause button and reflow the row, so the spot +15 had been
   // in became −15. The slots stay put now: the pause slot is kept (inert, invisible) and Skip
   // carries Dismiss in the same cell, so its width does not change either.
